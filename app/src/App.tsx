@@ -4,6 +4,7 @@ import { effectiveSeries } from './model/usage'
 import { DataMenu } from './parts/DataMenu'
 import { ServiceConfig } from './parts/ServiceConfig'
 import { UsageEditor } from './parts/UsageEditor'
+import { suppliedServices } from './parts/serviceUtils'
 import { useServicesState } from './parts/useServicesState'
 import { useUsageStore } from './parts/useUsageStore'
 import { Container, Section, SiteHeader, Tabs, panelId, tabId, type TabItem } from './ui'
@@ -76,6 +77,13 @@ export const App = () => {
     setNotice({ kind: 'ok', lines: [`Imported ${result.sheets.join(', ')} from ${file.name}.`] })
   }
 
+  const loadExample = () => {
+    if (!window.confirm('Load the Task 1 example into Part 1? Your current Part 1 changes are replaced.')) return
+    setServices(suppliedServices())
+    setDataVersion((v) => v + 1)
+    setNotice({ kind: 'ok', lines: ['Loaded the Task 1 example into Part 1 (Desk bookings Mar–Oct, Event space Apr–Sep).'] })
+  }
+
   const restoreSupplied = async () => {
     if (!window.confirm('Restore the starting data from the brief? Your changes in both parts, including imported data, are replaced.')) return
     setServices(initialServices())
@@ -91,7 +99,7 @@ export const App = () => {
         subtitle={part.intro}
         nav={
           <div className="flex flex-wrap items-end gap-x-6">
-            <DataMenu onExport={exportExcel} onImport={importExcel} onRestore={restoreSupplied} />
+            <DataMenu onExport={exportExcel} onImport={importExcel} onRestore={restoreSupplied} onLoadExample={loadExample} />
             <Tabs items={TAB_ITEMS} value={activeId} onChange={setActiveId} idPrefix={ID_PREFIX} label="Exercise parts" />
           </div>
         }

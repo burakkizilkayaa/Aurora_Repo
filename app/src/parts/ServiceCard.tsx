@@ -4,7 +4,7 @@ import {
   type ServiceConfig, type ServiceId, type Setting,
 } from '../model/services'
 import { Badge, Button, Card, CheckIcon, ChevronIcon, InfoIcon } from '../ui'
-import { formatPrice, monthList, priceSummary, range, type Selection } from './serviceUtils'
+import { formatPrice, monthList, openMonths, priceSummary, range, settingRuns, type Selection, type SettingRun } from './serviceUtils'
 
 type Row = 'available' | 'trend' | Setting
 
@@ -214,6 +214,8 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
 
       {editor}
 
+      <WrittenCheck service={service} />
+
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-field bg-gray-100 px-4 py-3 text-note text-gray-600">
         <span className="flex items-center gap-2">
           <InfoIcon className="size-4 shrink-0" />
@@ -232,6 +234,47 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
 }
 
 type RowLabelProps = { row: Row; id: ServiceId; onSelectAll?: () => void }
+
+const runText = (setting: Setting, run: SettingRun) => {
+  const value = run.value === null ? 'Not set' : setting === 'price' ? formatPrice(run.value) : `${run.value}%`
+  return { value, source: run.value === null ? '' : run.source, months: monthList(range(run.from, run.to)) }
+}
+
+/** The same information as the grid, in words, so the setup can be checked line by line. */
+const WrittenCheck = ({ service }: { service: ServiceConfig }) => {
+  const open = openMonths(service)
+  return (
+    <div role="group" aria-label={`${service.label}: written check`} className="mt-4 rounded-field border border-line px-4 py-3 text-ui">
+      <p className="font-heading font-semibold">Check</p>
+      {open.length === 0 ? (
+        <p className="mt-1 text-gray-600">Off all year. Capacity and price are kept for when it is turned on.</p>
+      ) : (
+        <dl className="mt-1 grid grid-cols-[88px_1fr] gap-x-4 gap-y-1">
+          <dt className="text-gray-600">Open</dt>
+          <dd>{monthList(open)}</dd>
+          {(['capacity', 'price'] as Setting[]).map((setting) => (
+            <div key={setting} className="contents">
+              <dt className="text-gray-600">{setting === 'capacity' ? 'Capacity' : 'Price'}</dt>
+              <dd className="flex flex-wrap gap-x-4 gap-y-1">
+                {settingRuns(service, setting).map((run) => {
+                  const text = runText(setting, run)
+                  return (
+                    <span key={`${run.from}-${run.value}`}>
+                      <span className={`rounded-sm px-1 ${run.source === 'custom' && run.value !== null ? 'bg-brand-tint font-semibold' : run.value === null ? 'font-semibold text-[#a84a00]' : ''}`}>
+                        {text.value}{text.source && ` ${text.source}`}
+                      </span>{' '}
+                      {text.months}
+                    </span>
+                  )
+                })}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  )
+}
 
 type TrendPoint = { value: number; custom: boolean } | null
 

@@ -61,3 +61,20 @@ export const suppliedServices = (): ServicesState => {
   s = setAvailability(s, 'event', range(3, 8), true)
   return setOverride(s, 'event', 'price', range(3, 8), 40)
 }
+
+export type SettingRun = { from: number; to: number; value: number | null; source: 'default' | 'custom' }
+
+/** Consecutive open months that share the same value and source, for the written check. Closed months are left out. */
+export const settingRuns = (service: ServiceConfig, setting: Setting): SettingRun[] => {
+  const runs: SettingRun[] = []
+  MONTHS.forEach((_, month) => {
+    if (!service.available[month]) return
+    const { value, source } = resolveSetting(service, setting, month)
+    const last = runs[runs.length - 1]
+    if (last && last.to === month - 1 && last.value === value && last.source === source) last.to = month
+    else runs.push({ from: month, to: month, value, source })
+  })
+  return runs
+}
+
+export const openMonths = (service: ServiceConfig) => MONTHS.flatMap((_, month) => (service.available[month] ? [month] : []))
