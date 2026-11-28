@@ -65,7 +65,7 @@ export const ServiceConfig = () => {
 
   return (
     <div className="grid gap-[30px] lg:grid-cols-[1fr_320px]">
-      <section aria-label="Service configuration 2027" className="space-y-5">
+      <section aria-label="Service configuration 2027" className="min-w-0 space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" size="sm" onClick={() => setState(supplied())}>Load supplied setup (Task 1)</Button>
           <Button variant="white" size="sm" onClick={() => { setState(initialServices()); setSelected(null) }}>Reset to start</Button>
@@ -74,8 +74,8 @@ export const ServiceConfig = () => {
 
         <div className="flex flex-wrap items-center gap-2" aria-label="Legend">
           <Tag label="Custom value" swatch="#ffcc00" />
-          <Tag label="Default value" swatch="#cecece" />
-          <Tag label="Not set" swatch="#ee791a" dashed />
+          <Tag label="Default value" swatch="#e5e5e5" />
+          <Tag label="Not set" swatch="#c75a00" dashed />
           <Tag label="Service on" swatch="#1d1d1d" />
         </div>
 
@@ -94,12 +94,14 @@ export const ServiceConfig = () => {
                 ? <Badge tone="success">Ready</Badge>
                 : <Badge tone="warning">Needs price: {monthList(missing)}</Badge>}
             >
-              <div className="grid grid-cols-[84px_repeat(12,minmax(0,1fr))] gap-1 text-center text-caption">
-                <div />
-                {MONTHS.map((m) => <div key={m} className="font-heading font-semibold text-gray-600">{m}</div>)}
-                {(['available', 'capacity', 'price'] as Lane[]).map((lane) => (
-                  <Row key={lane} id={id} lane={lane} s={s} selected={selected} onPick={pick} />
-                ))}
+              <div className="overflow-x-auto pb-2">
+                <div className="grid min-w-[700px] grid-cols-[84px_repeat(12,minmax(0,1fr))] gap-1 text-center text-caption">
+                  <div />
+                  {MONTHS.map((m) => <div key={m} className="font-heading font-semibold text-gray-600">{m}</div>)}
+                  {(['available', 'capacity', 'price'] as Lane[]).map((lane) => (
+                    <Row key={lane} id={id} lane={lane} s={s} selected={selected} onPick={pick} />
+                  ))}
+                </div>
               </div>
               <p className="mt-3 text-caption text-gray-600">
                 Turning a service off keeps its stored values; they return when it is switched on again.
@@ -167,7 +169,8 @@ type RowProps = {
 
 const cellStyle = (lane: Lane, on: boolean, custom: boolean, notSet: boolean) => {
   if (lane === 'available') return on ? 'border-ink bg-ink text-white' : 'border-line bg-gray-100 text-gray-600'
-  if (notSet) return 'border-dashed border-orange bg-white font-semibold text-[#a84a00]'
+  if (notSet) return 'border-dashed border-orange-strong bg-white font-semibold text-[#a84a00]'
+  if (!on) return custom ? 'border-gray-600 bg-white font-semibold text-gray-600' : 'border-line bg-white text-gray-600'
   if (custom) return 'border-ink bg-brand-tint font-semibold text-ink'
   return 'border-line bg-gray-100 text-gray-600'
 }
@@ -193,7 +196,7 @@ const Row = ({ id, lane, s, selected, onPick }: RowProps) => (
           aria-pressed={isSel}
           aria-label={`${s.label} ${lane} ${month}: ${text}${custom ? ', custom' : ''}${dim ? ', service off' : ''}`}
           onClick={(e) => onPick(id, lane, m, e.shiftKey, e.metaKey || e.ctrlKey)}
-          className={`rounded-sm border px-0.5 py-2 transition-colors duration-150 ${cellStyle(lane, on, custom, text === 'Not set')} ${isSel ? 'ring-2 ring-ink ring-offset-2' : ''} ${dim ? 'opacity-50' : ''}`}
+          className={`rounded-sm border px-0.5 py-2 transition-colors duration-150 ${cellStyle(lane, on, custom, text === 'Not set')} ${isSel ? 'ring-2 ring-ink ring-offset-2' : ''}`}
         >
           {text}
         </button>

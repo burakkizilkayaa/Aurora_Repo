@@ -17,9 +17,9 @@ const datesOf = (kind: PatternKind) => daysOfKind(kind).map((d) => dayDate(d).ge
 const shade = (v: number) => `hsl(0 0% ${97 - v * 0.62}%)`
 
 const SOURCE_BAR: Record<SlotSource, string> = {
-  pattern: 'bg-gray-400',
+  pattern: 'bg-gray-600',
   range: 'bg-teal',
-  exception: 'bg-orange',
+  exception: 'bg-orange-strong',
 }
 
 export const UsageEditor = () => {
@@ -91,7 +91,7 @@ export const UsageEditor = () => {
 
   return (
     <div className="grid gap-[30px] xl:grid-cols-[1fr_340px]">
-      <div className="space-y-5">
+      <div className="min-w-0 space-y-5">
         <Card title="Daily patterns and assigned days">
           <div className="grid gap-3 md:grid-cols-3" aria-label="Daily patterns">
             {KINDS.map((k) => (
@@ -111,7 +111,7 @@ export const UsageEditor = () => {
 
         <Card title="5–18 April 2027 (UTC), hourly">
           <p className="mb-3 text-caption text-gray-600">
-            Click a cell to select an hour, Shift+click to extend. Orange dot = exception, teal underline = range edit.
+            Click a cell to select an hour, Shift+click to extend. Dot = exception, bar at the bottom = range edit.
           </p>
           <div className="overflow-x-auto">
             <div className="grid min-w-[680px] gap-px" style={{ gridTemplateColumns: '92px repeat(24, 1fr)' }}>
@@ -126,12 +126,13 @@ export const UsageEditor = () => {
 
         <Card title={`${dayName(day)} · ${kind[0]?.toUpperCase()}${kind.slice(1)} pattern`}>
           <div className="mb-3 flex flex-wrap gap-2" aria-label="Legend">
-            <Tag label="Pattern" swatch="#9d9d9d" />
+            <Tag label="Pattern" swatch="#6d6d6c" />
             <Tag label="Range edit" swatch="#288184" />
-            <Tag label="Exception" swatch="#ee791a" />
+            <Tag label="Exception" swatch="#c75a00" />
             <Tag label="Preview" swatch="#1d1d1d" dashed />
           </div>
-          <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
+          <div className="overflow-x-auto pb-2">
+          <div className="grid min-w-[720px] gap-1" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
             {Array.from({ length: 24 }, (_, h) => {
               const slot = slotOf(day, h)
               const cur = effectiveSlot(usage, slot)
@@ -155,6 +156,7 @@ export const UsageEditor = () => {
                 </button>
               )
             })}
+          </div>
           </div>
           <p className="mt-3 text-caption text-gray-600">Bars are separate hourly values, not a continuous curve.</p>
         </Card>
@@ -256,10 +258,11 @@ const FortnightRow = ({ d, active, sel, usage, onPick }: RowProps) => (
           type="button"
           onClick={(e) => onPick(d, h, e.shiftKey)}
           aria-label={`${dayName(d)} ${hh(h)} ${c.value}% ${c.source}`}
-          className={`relative h-6 ${inSel ? 'ring-2 ring-inset ring-brand outline outline-1 -outline-offset-1 outline-ink' : ''} ${c.source === 'range' ? 'border-b-[3px] border-teal' : ''}`}
+          className={`relative h-6 ${inSel ? 'ring-2 ring-inset ring-brand outline outline-1 -outline-offset-1 outline-ink' : ''}`}
           style={{ background: shade(c.value) }}
         >
-          {c.source === 'exception' && <span aria-hidden className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange ring-1 ring-white" />}
+          {c.source === 'range' && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[5px] border-y border-white bg-teal" />}
+          {c.source === 'exception' && <span aria-hidden className="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-strong ring-2 ring-white" />}
         </button>
       )
     })}

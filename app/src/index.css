@@ -26,6 +26,8 @@
   --color-teal: #288184;
   --color-green: #00be86;
   --color-orange: #ee791a;
+  /* Darker orange for text, borders and chart marks: 4.3:1 on white, 4.0:1 on grey-100. */
+  --color-orange-strong: #c75a00;
   --color-royal: #0069b4;
 
   /* Typography */
