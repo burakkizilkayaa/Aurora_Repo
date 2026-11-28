@@ -1,23 +1,49 @@
 import { useState } from 'react'
 import { ServiceConfig } from './parts/ServiceConfig'
 import { UsageEditor } from './parts/UsageEditor'
+import { Container, Section, SiteHeader, Tabs, panelId, tabId, type TabItem } from './ui'
 
-const TABS = ['Part 1 · Service configuration', 'Part 2 · Usage profile editor'] as const
+const ID_PREFIX = 'part'
+
+const PARTS = [
+  {
+    id: 'services',
+    label: 'Part 1 · Services',
+    eyebrow: 'Part 1',
+    title: 'Service configuration, January–December 2027',
+    intro: 'Set availability, capacity and price per month. Custom values are highlighted; everything else follows the default.',
+  },
+  {
+    id: 'usage',
+    label: 'Part 2 · Usage profile',
+    eyebrow: 'Part 2',
+    title: 'Expected-usage profile, 5–18 April 2027 (UTC)',
+    intro: 'Hourly values from three daily patterns. Choose the scope of a change, preview it, then apply.',
+  },
+] as const
+
+const TAB_ITEMS: TabItem[] = PARTS.map(({ id, label }) => ({ id, label }))
 
 export const App = () => {
-  const [tab, setTab] = useState<0 | 1>(0)
+  const [activeId, setActiveId] = useState<string>(PARTS[0].id)
+  const part = PARTS.find((p) => p.id === activeId) ?? PARTS[0]
+
   return (
-    <main className="mx-auto max-w-7xl p-4">
-      <h1 className="text-xl font-bold">Shared-workspace planning tool</h1>
-      <div role="tablist" className="my-3 flex gap-2 border-b">
-        {TABS.map((label, i) => (
-          <button key={label} role="tab" aria-selected={tab === i} onClick={() => setTab(i as 0 | 1)}
-            className={`border-b-2 px-3 py-2 text-sm ${tab === i ? 'border-blue-700 font-semibold' : 'border-transparent text-slate-600'}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {tab === 0 ? <ServiceConfig /> : <UsageEditor />}
-    </main>
+    <>
+      <SiteHeader
+        band="Interaction design exercise · fictional workspace tool"
+        title="Shared-workspace planning tool"
+        nav={<Tabs items={TAB_ITEMS} value={activeId} onChange={setActiveId} idPrefix={ID_PREFIX} label="Exercise parts" />}
+      />
+      <main>
+        <Container>
+          <div role="tabpanel" id={panelId(ID_PREFIX, part.id)} aria-labelledby={tabId(ID_PREFIX, part.id)}>
+            <Section eyebrow={part.eyebrow} title={part.title} intro={part.intro}>
+              {part.id === 'services' ? <ServiceConfig /> : <UsageEditor />}
+            </Section>
+          </div>
+        </Container>
+      </main>
+    </>
   )
 }

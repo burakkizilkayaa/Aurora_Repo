@@ -3,8 +3,13 @@ import {
   MONTHS, initialServices, isReady, missingPriceMonths, rangeLabel, resetOverride, resolveSetting,
   setAvailability, setOverride, validateSetting, type ServiceId, type ServicesState, type Setting,
 } from '../model/services'
+import { Badge, Button, Card, Field, Tag } from '../ui'
 
 type Lane = 'available' | Setting
+type Selection = { id: ServiceId; lane: Lane; months: number[] }
+
+const LANE_LABEL: Record<Lane, string> = { available: 'Available', capacity: 'Capacity', price: 'Price' }
+
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
 
 const supplied = (): ServicesState => {
@@ -31,7 +36,7 @@ const fmt = (setting: Setting, v: number | null) => (v === null ? 'Not set' : se
 
 export const ServiceConfig = () => {
   const [state, setState] = useState(initialServices)
-  const [selected, setSelected] = useState<{ id: ServiceId; lane: Lane; months: number[] } | null>(null)
+  const [selected, setSelected] = useState<Selection | null>(null)
   const [value, setValue] = useState('')
   const [anchor, setAnchor] = useState(0)
 
@@ -59,100 +64,117 @@ export const ServiceConfig = () => {
     : []
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-      <section aria-label="Service configuration 2027" className="space-y-4">
-        <div className="flex items-center gap-2">
-          <button className="rounded border bg-white px-3 py-1.5 text-sm" onClick={() => setState(supplied())}>
-            Load supplied setup (Task 1)
-          </button>
-          <button className="rounded border bg-white px-3 py-1.5 text-sm" onClick={() => { setState(initialServices()); setSelected(null) }}>
-            Reset to start
-          </button>
-          <span className="text-xs text-slate-500">Click a month; Shift = range, Ctrl/⌘ = add months.</span>
+    <div className="grid gap-[30px] lg:grid-cols-[1fr_320px]">
+      <section aria-label="Service configuration 2027" className="space-y-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" size="sm" onClick={() => setState(supplied())}>Load supplied setup (Task 1)</Button>
+          <Button variant="white" size="sm" onClick={() => { setState(initialServices()); setSelected(null) }}>Reset to start</Button>
+          <span className="text-caption text-gray-600">Click a month. Shift selects a range, Ctrl/⌘ adds months.</span>
         </div>
 
-        <div className="rounded-lg border bg-white p-3">
-          <div className="font-semibold">Visitor access</div>
-          <div className="text-sm text-slate-600">On all year · required · nothing to change here (unchanged).</div>
+        <div className="flex flex-wrap items-center gap-2" aria-label="Legend">
+          <Tag label="Custom value" swatch="#ffcc00" />
+          <Tag label="Default value" swatch="#cecece" />
+          <Tag label="Not set" swatch="#ee791a" dashed />
+          <Tag label="Service on" swatch="#1d1d1d" />
         </div>
+
+        <Card title="Visitor access" action={<Badge tone="neutral">On all year · required</Badge>}>
+          <p className="text-small text-gray-600">Unchanged. Nothing to configure for this service.</p>
+        </Card>
 
         {(Object.keys(state) as ServiceId[]).map((id) => {
           const s = state[id]
           const missing = missingPriceMonths(s)
           return (
-            <div key={id} className="rounded-lg border bg-white p-3">
-              <div className="mb-2 flex items-center justify-between">
-                <h3 className="font-semibold">{s.label}</h3>
-                {isReady(s)
-                  ? <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">Ready</span>
-                  : <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">Needs price: {monthList(missing)}</span>}
-              </div>
-              <div className="grid grid-cols-[90px_repeat(12,1fr)] gap-1 text-center text-xs">
+            <Card
+              key={id}
+              title={s.label}
+              action={isReady(s)
+                ? <Badge tone="success">Ready</Badge>
+                : <Badge tone="warning">Needs price: {monthList(missing)}</Badge>}
+            >
+              <div className="grid grid-cols-[84px_repeat(12,minmax(0,1fr))] gap-1 text-center text-caption">
                 <div />
-                {MONTHS.map((m) => <div key={m} className="text-slate-500">{m}</div>)}
+                {MONTHS.map((m) => <div key={m} className="font-heading font-semibold text-gray-600">{m}</div>)}
                 {(['available', 'capacity', 'price'] as Lane[]).map((lane) => (
                   <Row key={lane} id={id} lane={lane} s={s} selected={selected} onPick={pick} />
                 ))}
               </div>
-              <p className="mt-2 text-xs text-slate-500">
-                <span className="mr-3">▮ Custom</span><span className="mr-3 text-slate-400">▯ Default</span>
-                Off keeps stored values; they come back when switched on.
+              <p className="mt-3 text-caption text-gray-600">
+                Turning a service off keeps its stored values; they return when it is switched on again.
               </p>
-            </div>
+            </Card>
           )
         })}
       </section>
 
-      <aside className="h-fit space-y-3 rounded-lg border bg-white p-3" aria-live="polite">
-        <h3 className="font-semibold">Edit selection</h3>
-        {!selected && <p className="text-sm text-slate-500">Select months in a row to change them.</p>}
-        {selected && (
-          <>
-            <p className="text-sm">
-              <b>{state[selected.id].label}</b> · {selected.lane === 'available' ? 'Availability' : selected.lane}
-              <br />Applies to: {monthList(selected.months)}
-            </p>
-            {selected.lane === 'available' ? (
-              <div className="flex gap-2">
-                <button className="rounded bg-slate-800 px-3 py-1.5 text-sm text-white" onClick={() => setState(setAvailability(state, selected.id, selected.months, true))}>Turn on</button>
-                <button className="rounded border px-3 py-1.5 text-sm" onClick={() => setState(setAvailability(state, selected.id, selected.months, false))}>Turn off</button>
-              </div>
-            ) : (
-              <>
-                <label className="block text-sm">
-                  {selected.lane === 'capacity' ? 'Capacity (%)' : 'Price per booking (£)'}
-                  <input className="mt-1 w-full rounded border px-2 py-1" inputMode="decimal" value={value} aria-invalid={!!error}
-                    onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} />
-                </label>
-                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-                <button className="rounded bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-40" disabled={value === '' || !!error} onClick={apply}>
-                  Set for selected months
-                </button>
-                <button className="block rounded border px-3 py-1.5 text-sm disabled:opacity-40" disabled={customInSelection.length === 0}
-                  onClick={() => setState(resetOverride(state, selected.id, selected.lane as Setting, selected.months))}>
-                  Reset to default ({customInSelection.length} custom)
-                </button>
-                <p className="text-xs text-slate-500">
-                  Reset removes only this setting for these months. Availability, other settings and other services are untouched.
-                </p>
-              </>
-            )}
-          </>
-        )}
+      <aside aria-live="polite" className="h-fit lg:sticky lg:top-[120px]">
+        <Card title="Edit selection" raised className="space-y-4">
+          {!selected && <p className="text-small text-gray-600">Select one or more months in a row to change them.</p>}
+          {selected && (
+            <>
+              <p className="text-small">
+                <b>{state[selected.id].label}</b> · {LANE_LABEL[selected.lane]}
+                <br />
+                <span className="text-gray-600">Applies to: {monthList(selected.months)}</span>
+              </p>
+              {selected.lane === 'available' ? (
+                <div className="flex gap-2">
+                  <Button variant="dark" size="sm" onClick={() => setState(setAvailability(state, selected.id, selected.months, true))}>Turn on</Button>
+                  <Button variant="outline" size="sm" onClick={() => setState(setAvailability(state, selected.id, selected.months, false))}>Turn off</Button>
+                </div>
+              ) : (
+                <>
+                  <Field
+                    label={selected.lane === 'capacity' ? 'Capacity (%)' : 'Price per booking (£)'}
+                    inputMode="decimal"
+                    value={value}
+                    error={error}
+                    onChange={(e) => setValue(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && apply()}
+                  />
+                  <div className="flex flex-col gap-2">
+                    <Button variant="yellow" disabled={value === '' || !!error} onClick={apply}>Set for selected months</Button>
+                    <Button
+                      variant="outline"
+                      disabled={customInSelection.length === 0}
+                      onClick={() => setState(resetOverride(state, selected.id, selected.lane as Setting, selected.months))}
+                    >
+                      Reset to default ({customInSelection.length} custom)
+                    </Button>
+                  </div>
+                  <p className="text-caption text-gray-600">
+                    Reset removes only this setting for these months. Availability, other settings and other services are untouched.
+                  </p>
+                </>
+              )}
+            </>
+          )}
+        </Card>
       </aside>
     </div>
   )
 }
 
 type RowProps = {
-  id: ServiceId; lane: Lane; s: ServicesState[ServiceId]
-  selected: { id: ServiceId; lane: Lane; months: number[] } | null
+  id: ServiceId
+  lane: Lane
+  s: ServicesState[ServiceId]
+  selected: Selection | null
   onPick: (id: ServiceId, lane: Lane, m: number, shift: boolean, meta: boolean) => void
+}
+
+const cellStyle = (lane: Lane, on: boolean, custom: boolean, notSet: boolean) => {
+  if (lane === 'available') return on ? 'border-ink bg-ink text-white' : 'border-line bg-gray-100 text-gray-600'
+  if (notSet) return 'border-dashed border-orange bg-white font-semibold text-[#a84a00]'
+  if (custom) return 'border-ink bg-brand-tint font-semibold text-ink'
+  return 'border-line bg-gray-100 text-gray-600'
 }
 
 const Row = ({ id, lane, s, selected, onPick }: RowProps) => (
   <>
-    <div className="self-center text-left text-slate-600">{lane === 'available' ? 'Available' : lane === 'capacity' ? 'Capacity' : 'Price'}</div>
+    <div className="self-center text-left font-heading font-semibold text-gray-600">{LANE_LABEL[lane]}</div>
     {MONTHS.map((month, m) => {
       const isSel = selected?.id === id && selected.lane === lane && selected.months.includes(m)
       const on = s.available[m]
@@ -165,9 +187,14 @@ const Row = ({ id, lane, s, selected, onPick }: RowProps) => (
       }
       const dim = lane !== 'available' && !on
       return (
-        <button key={month} aria-pressed={isSel} aria-label={`${s.label} ${lane} ${month}: ${text}${custom ? ', custom' : ''}${dim ? ', service off' : ''}`}
+        <button
+          key={month}
+          type="button"
+          aria-pressed={isSel}
+          aria-label={`${s.label} ${lane} ${month}: ${text}${custom ? ', custom' : ''}${dim ? ', service off' : ''}`}
           onClick={(e) => onPick(id, lane, m, e.shiftKey, e.metaKey || e.ctrlKey)}
-          className={`rounded border px-0.5 py-1.5 ${isSel ? 'ring-2 ring-blue-600' : ''} ${custom ? 'border-blue-700 bg-blue-100 font-semibold' : 'bg-slate-50 text-slate-500'} ${dim ? 'opacity-40' : ''} ${text === 'Not set' ? 'border-dashed text-amber-800' : ''}`}>
+          className={`rounded-sm border px-0.5 py-2 transition-colors duration-150 ${cellStyle(lane, on, custom, text === 'Not set')} ${isSel ? 'ring-2 ring-ink ring-offset-2' : ''} ${dim ? 'opacity-50' : ''}`}
+        >
           {text}
         </button>
       )

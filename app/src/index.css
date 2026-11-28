@@ -1,3 +1,72 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource/lato/400.css";
+@import "@fontsource/lato/700.css";
 @import "tailwindcss";
-body { margin: 0; background: #f6f7f9; color: #1c2430; font-family: system-ui, sans-serif; }
-button:focus-visible, input:focus-visible { outline: 2px solid #2557d6; outline-offset: 2px; }
+
+@theme {
+  /* Brand colours */
+  --color-brand: #ffcc00;
+  --color-brand-shade: #ffd940;
+  --color-brand-light: #ffe57f;
+  --color-brand-tint: #fff2bf;
+  --color-brand-vanilla: #fff9df;
+
+  /* Neutrals */
+  --color-ink: #1d1d1d;
+  --color-ink-soft: #2c2c2c;
+  --color-ink-muted: #3c3c3c;
+  --color-gray-600: #6d6d6c;
+  --color-gray-400: #9d9d9d;
+  --color-gray-300: #cecece;
+  --color-gray-200: #e5e5e5;
+  --color-gray-100: #f7f7f7;
+  --color-line: #e7e7e5;
+
+  /* Accents */
+  --color-teal: #288184;
+  --color-green: #00be86;
+  --color-orange: #ee791a;
+  --color-royal: #0069b4;
+
+  /* Typography */
+  --font-heading: "Inter Variable", "Inter", Arial, sans-serif;
+  --font-body: "Lato", Arial, sans-serif;
+  --text-display: 90px;
+  --text-h1: 52px;
+  --text-h2: 32px;
+  --text-lead: 24px;
+  --text-body: 18px;
+  --text-small: 16px;
+  --text-caption: 14px;
+
+  /* Shape and elevation */
+  --radius-btn: 5px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-card: 20px;
+  --radius-pill: 50px;
+  --shadow-card: 0 4px 30px rgba(0, 0, 0, 0.1);
+  --shadow-brand: 0 4px 19px rgba(255, 204, 0, 0.5);
+
+  /* Layout */
+  --container-page: 1170px;
+  --container-wide: 1280px;
+}
+
+body {
+  margin: 0;
+  background: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+button, input { font-family: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
