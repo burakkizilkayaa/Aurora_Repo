@@ -16,12 +16,18 @@ Stack: Vite, React, TypeScript, Tailwind CSS.
 ## What is in it
 
 **Part 1, Service configuration** (`src/parts/ServiceConfig.tsx`)
-- Month grid (Jan–Dec 2027) with Available, Capacity and Price rows for Desk bookings and Event space. Visitor access is shown as unchanged. Each card shows a status badge, an "n of 12 months open" count and a Turn all on/off shortcut (`src/parts/ServiceCard.tsx`).
+- Month grid (Jan–Dec 2027) with Available, Capacity and Price rows for Desk bookings and Event space. Visitor access is shown as unchanged in a slim one-line row under the service cards. Each card shows a status badge, an "n of 12 months open" count and a Turn all on/off shortcut (`src/parts/ServiceCard.tsx`).
 - Availability is a row of switches (Shift-click for a range). Capacity and price are editable fields: type to set one month, Esc cancels, invalid values are rejected with a message.
-- Custom values are highlighted; defaults are muted; off months are dashed. Select months in a capacity/price row with click, Shift (range) or Ctrl/⌘ (add) to use the side panel.
-- "Reset to default" removes only the selected setting for the selected months.
+- Custom values are highlighted yellow; defaults are plain white; months that are off keep their values in dashed grey fields ("Kept while off").
+- Clicking a capacity/price field only edits that month and clears any earlier selection. Dragging across fields of one row, clicking the Capacity or Price row label (all 12 months), or Shift or Ctrl/⌘ in a field selects a range or several months, focus jumps to an edit panel inside that service card, which sets one value for all of them.
+- "Reset to default" in that panel removes only the selected setting for the selected months.
+- "Reset values (n custom)" in a card header removes every custom capacity and price of that service at once (availability is untouched). It is disabled when nothing is custom, and an "n custom values removed. Undo" line restores them until the next edit.
+- With a Price selection the edit panel has a second mode, "Increase by %", for inflation-style changes. It shows a preview ("Jan £10 → £10.30"), applies the percentage to every selected month including months that are off, rounds to pence, and skips months with no price (never treated as £0). Negative values lower prices; the result cannot go below £0. An "n prices changed by +3%. Undo" line follows.
+- Each service card shows a price summary (min–max, average over open months that have a price) and a "Price trend" step line (a dot per open priced month, yellow fill for custom and white for default, the value labelled only where it changes; the line breaks at closed or unpriced months). Both come only from the entered data: closed or unpriced months are left out and never counted as £0. No revenue or profit figures, because the brief gives no demand or cost data.
 - Event space shows "Needs price" while it is on without a price. Not set is not £0.
-- "Load supplied setup" applies the Task 1 configuration.
+- Part 1 opens on the starting configuration from the brief: Desk bookings on all year at 100% and £10, Event space off all year at 60% with no price, Visitor access on all year. Part 1 is kept in the app (it survives tab changes) and in the browser (it survives a reload). The Task 1 worked example is not preloaded; it is the exercise.
+- **Export Excel / Import Excel / Restore start** in the header cover both parts (see Data).
+- The service cards work like radio buttons: one is open, the others show a one-line summary (status, price range, months open). Opening one collapses the other with a short height animation (none if the system asks for reduced motion). The open card cannot be collapsed to nothing, and the collapsed body is `inert` so it cannot be tabbed into.
 
 **Part 2, Usage profile editor** (`src/parts/UsageEditor.tsx`)
 - Weekday, weekend and holiday patterns with their assigned days, a 14-day hourly overview and a day detail view, all reading the same values.
@@ -38,14 +44,39 @@ Pure logic, independent of the UI:
 
 ## Data
 
-- `src/daily-usage-template.csv`: the three daily patterns. The app reads its patterns from this file.
-- `src/usage-profile-start.csv`: the 336 effective starting values. Used only by the tests to verify the starting profile; it is not added on top of the patterns.
+- `src/daily-usage-template.csv`: the three daily patterns.
+- `src/usage-profile-start.csv`: the 336 effective starting values.
 
-Both are copies of the files in `../Project_Brief/`. The 12 April 12:00 = 25% exception is defined in code, not read from the CSV.
+Both are copies of the files in `../Project_Brief/`. On first load they are seeded into a browser database (IndexedDB, `aurora-usage`, see `src/model/usageDb.ts`):
+
+| Store | Content |
+|---|---|
+| `patterns` | weekday, weekend and holiday values (24 hourly rows each), from the template |
+| `start_profile` | the 336 dated starting values, from the start profile |
+| `edits` | the manager's saved edits (range edits, exceptions, pattern changes) |
+
+The two files are never added together. The existing 12 April 12:00 = 25% exception is derived as the slot where the start profile differs from its daily pattern. Edits are saved as you make them and come back after a reload; **Reset profile** deletes the saved edits and returns to the seeded starting profile. If the browser blocks storage, the editor keeps working in memory and says so. The undo history is not persisted across reloads. `src/model/usageDb.test.ts` checks the seed (one derived exception, no double application, same result as the in-memory starting state).
+
+### Excel export and import
+
+**Export Excel** downloads `workspace-planning-data.xlsx` with the current state of both parts. **Import Excel** reads such a file and replaces the data; **Restore start** returns both parts to the brief's starting data (after a confirmation). Code: `src/data/workbook.ts` (exceljs, loaded only when used), tests in `src/data/workbook.test.ts`.
+
+| Sheet | Columns | Used for |
+|---|---|---|
+| `Services` | `service`, `month`, `available` (Yes/No), `capacity_pct`, `price_gbp`, plus reference columns `default_*` | Part 1, 24 rows (2 services × 12 months) |
+| `Patterns` | `hour_utc`, `weekday_usage_pct`, `weekend_usage_pct`, `holiday_usage_pct` | Part 2, same as `daily-usage-template.csv` |
+| `Start profile` | `timestamp_utc`, `usage_pct` | Part 2, 336 rows, same as `usage-profile-start.csv` |
+
+Rules:
+- A value equal to the default imports as the default; any other value becomes a custom value. An empty `price_gbp` means "not set" (never £0).
+- `Patterns` and `Start profile` are imported together and become the new baseline: saved edits are cleared and **Reset profile** returns to the imported baseline. A start value that differs from its pattern becomes an exception.
+- Export writes the current effective profile into `Start profile` (range edits and exceptions are flattened), so exporting and importing again gives the same result.
+- Everything is checked before anything is applied: wrong service or month, missing rows, `available` not Yes/No, capacity outside 0–100, negative price, usage outside 0–100, wrong timestamps. Errors name the sheet and row, and nothing is imported.
+- The stored supplied data refreshes itself when the CSV files change; imported data is never overwritten by that.
 
 ## Design system
 
-The visual language (colours, type, layout, component shapes) is modelled on the public auroraer.com website. This is a style reference only: no logo, brand name, images or site copy are used, and the app title stays "Shared-workspace planning tool". Fonts come from the `@fontsource` npm packages, not from the site.
+The visual language (colours, type, layout, component shapes) is modelled on the public auroraer.com website. This is a style reference only: no logo, brand name, images or site copy are used, and the browser tab title stays "Workspace planning tool". Fonts come from the `@fontsource` npm packages, not from the site.
 
 Tokens live in `src/index.css` under `@theme`, so Tailwind exposes them as utilities (`bg-brand`, `text-gray-600`, `rounded-card`, `shadow-card`).
 
@@ -54,12 +85,13 @@ Tokens live in `src/index.css` under `@theme`, so Tailwind exposes them as utili
 | Brand | `brand` #ffcc00, `brand-shade` #ffd940, `brand-light` #ffe57f, `brand-tint` #fff2bf, `brand-vanilla` #fff9df |
 | Neutrals | `ink` #1d1d1d, `ink-soft` #2c2c2c, `ink-muted` #3c3c3c, `gray-600` #6d6d6c, `gray-400` #9d9d9d, `gray-300` #cecece, `gray-200` #e5e5e5, `gray-100` #f7f7f7, `line` #e7e7e5 |
 | Accents | `teal` #288184, `green` #00be86, `orange` #ee791a, `orange-strong` #c75a00, `royal` #0069b4 |
-| Type | Headings Inter 600 (line-height 1.2), body Lato 400 at 18px/1.6. Sizes: display 90, h1 52, h2 32, lead 24, body 18, small 16, caption 14 |
-| Shape | Radius: button 5px, small 8px, medium 12px, card 20px, pill 50px. Shadow: card `0 4px 30px rgba(0,0,0,.1)` |
-| Layout | Container 1170px (page) or 1280px (wide), section spacing 20 / 40 / 60px |
+| Type | Headings Inter 600 (line-height 1.2), body Lato 400. The app uses three sizes: **16px** for headings (page, card and service titles, pattern names), **14px** for everything you read or operate (labels, row names, field values, buttons, summaries, month names), **12px** for secondary text (hints, notes, badges, bar values, units). The larger site sizes (display 90, h1 52, h2 32, lead 24, body 18) stay in the token scale as reference only |
+| Shape | Radius: small 8px, medium 12px, card 20px, pill 50px; `btn` 8px; `field` 10px (inputs and note bars). Shadow: card `0 4px 30px rgba(0,0,0,.1)` |
+| Layout | Container 1170px (page) or 1280px (wide), page surface `gray-100`, white cards with 30px padding (20px on small screens), section spacing 20 / 40 / 60px |
 
 **Colour roles in the two screens**
-- Yellow tint with a dark border: a customised value or a selected hour. Grey: a default value or a pattern value.
+- Yellow tint with a dark border: a customised value or a selected hour. White: a default value. Grey: a pattern value. Dashed grey: a value kept while its month is off.
+- Teal: an "on" switch (and a range edit in Part 2).
 - Teal: a range edit. `orange-strong`: an exception, and "Not set". Dashed outline: a preview or a missing value.
 - Yellow is only ever paired with black text. `orange-strong` (4.3:1 on white) is used instead of `orange` (2.8:1) for text, borders and chart marks.
 
@@ -67,18 +99,29 @@ Tokens live in `src/index.css` under `@theme`, so Tailwind exposes them as utili
 
 | Component | Purpose |
 |---|---|
-| `Button` | Variants `dark`, `yellow`, `white`, `outline`; sizes `md`, `sm` |
-| `Badge` | Status pill: `neutral`, `success`, `warning`, `danger`, `info` |
+| `Button` | Variants `dark`, `yellow`, `white`, `outline`; sizes `md` (46px high) and `sm` (38px high, 15px text) |
+| `Badge` | Status pill: `neutral`, `success`, `warning`, `danger`, `info`; optional leading icon (check mark for "Ready") |
+| `CheckIcon`, `InfoIcon` | Small inline SVG icons |
 | `Tag` | Legend entry with a colour swatch (optionally dashed) |
 | `Field` | Labelled input with hint and error; wires `aria-invalid` and `aria-describedby` |
-| `Card` | Panel with optional title, action slot and soft shadow |
-| `Container`, `Section` | Page width and titled sections |
+| `Card` | Panel with optional 16px title, action slot and soft shadow; 30px padding |
+| `Container`, `Section` | Page width and sections |
 | `Tabs` | Accessible tablist with arrow-key navigation |
-| `SiteHeader` | Thin yellow band plus sticky white bar with the tabs |
+| `SiteHeader` | Sticky yellow bar with the page title (16px, black), an optional one-line subtitle (14px) and the tabs (black underline on the active tab) |
 
 All variants are shown on one page: run `npm run dev` and open `/ui-preview.html`.
 
-**Checked:** text and graphic colour pairs were measured against WCAG contrast thresholds, and both screens were checked at 1280, 900 and 390px with no horizontal page scroll. At 390px the month grid and the hourly views scroll inside their cards. Known gaps: the selected-tab underline and the default month-cell borders are low contrast on their own, and the exception bars rely on the printed value and `aria-label` as well as colour.
+**Service card pattern** (`src/parts/ServiceCard.tsx`, used for Desk bookings and Event space)
+
+One row per setting, one column per month, so every value sits at the intersection of "what" and "when".
+- Header: title, status badge, subtitle on the left; "n of 12 months open" and a Turn all on/off button on the right.
+- Grid: a 148px label column (bold title plus a grey hint such as "% of desks bookable") and twelve month columns at least 78px wide. Rows are separated by hairlines.
+- Availability: a 48 × 20px switch (teal when on, grey when off) with a 14px knob.
+- Capacity and price: 70 × 38px fields, 10px radius, value right-aligned next to its unit ("100 %" or "£ 10"). Default is white, custom is yellow, "Not set" is dashed orange, and a field in an off month is dashed grey but keeps its value.
+- Footer note bar: an info icon and one sentence explaining that turning a month off keeps its values, plus the "Kept while off" key.
+- The grid has a minimum width of about 1090px and scrolls horizontally inside the card on narrow screens.
+
+**Checked:** text and graphic colour pairs were measured against WCAG contrast thresholds, and both screens were checked at 1280, 900 and 390px with no horizontal page scroll. At 390px the month grid and the hourly views scroll inside their cards. Known gaps: the selected-tab underline, the light field borders (`gray-300`, 1.6:1) and the grey "off" switch (1.6:1, with a 1px `gray-400` ring) are low contrast on their own; the on/off state is also carried by the knob position, `aria-checked` and the month label colour. The exception bars rely on the printed value and `aria-label` as well as colour.
 
 ## Status
 

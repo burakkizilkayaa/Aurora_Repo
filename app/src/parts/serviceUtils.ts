@@ -1,4 +1,7 @@
-import { rangeLabel, type ServiceId, type Setting } from '../model/services'
+import {
+  MONTHS, initialServices, rangeLabel, resolveSetting, setAvailability, setOverride,
+  type ServiceConfig, type ServiceId, type ServicesState, type Setting,
+} from '../model/services'
 
 export type Selection = { id: ServiceId; lane: Setting; months: number[] }
 
@@ -13,4 +16,48 @@ export const monthList = (months: number[]) => {
     else groups.push([m])
   })
   return groups.map((g) => rangeLabel(g[0] ?? 0, g[g.length - 1] ?? 0)).join(', ')
+}
+
+export type PriceSummary = { min: number; max: number; average: number; priced: number }
+
+/** Price figures over open months that have a price. Months without a price are left out, never counted as £0. */
+export const priceSummary = (service: ServiceConfig): PriceSummary | null => {
+  const prices = MONTHS.flatMap((_, m) => {
+    const value = service.available[m] ? resolveSetting(service, 'price', m).value : null
+    return value === null ? [] : [value]
+  })
+  if (prices.length === 0) return null
+  return {
+    min: Math.min(...prices),
+    max: Math.max(...prices),
+    average: prices.reduce((sum, p) => sum + p, 0) / prices.length,
+    priced: prices.length,
+  }
+}
+
+export const formatPrice = (value: number) => `£${Number.isInteger(value) ? value : value.toFixed(2)}`
+
+export type PriceRaise = { changes: { month: number; from: number; to: number }[]; skipped: number[] }
+
+/** New prices after raising by a percentage, rounded to pence. Closed months are included; months with no price are skipped, never treated as £0. */
+export const raisePrices = (service: ServiceConfig, months: number[], percent: number): PriceRaise => {
+  const changes: PriceRaise['changes'] = []
+  const skipped: number[] = []
+  months.forEach((month) => {
+    const from = resolveSetting(service, 'price', month).value
+    if (from === null) skipped.push(month)
+    else changes.push({ month, from, to: Math.round(from * (1 + percent / 100) * 100) / 100 })
+  })
+  return { changes, skipped }
+}
+
+/** The Task 1 setup supplied in the brief. */
+export const suppliedServices = (): ServicesState => {
+  let s = initialServices()
+  s = setAvailability(s, 'desk', range(0, 11), false)
+  s = setAvailability(s, 'desk', range(2, 9), true)
+  s = setOverride(s, 'desk', 'capacity', range(5, 7), 60)
+  s = setOverride(s, 'desk', 'price', range(6, 9), 12)
+  s = setAvailability(s, 'event', range(3, 8), true)
+  return setOverride(s, 'event', 'price', range(3, 8), 40)
 }

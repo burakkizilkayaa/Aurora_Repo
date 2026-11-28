@@ -12,17 +12,17 @@ export type SectionProps = {
 
 const SPACE_CLASS = {
   sm: 'py-5',
-  md: 'py-10',
+  md: 'py-8',
   lg: 'py-[60px]',
 } as const
 
 export const Section = ({ eyebrow, title, intro, space = 'md', children }: SectionProps) => (
   <section className={SPACE_CLASS[space]}>
     {(eyebrow || title || intro) && (
-      <header className="mb-6 max-w-3xl">
+      <header className="mb-5 max-w-3xl">
         {eyebrow && <p className="pb-2.5 font-heading text-caption font-semibold uppercase tracking-wide text-gray-600">{eyebrow}</p>}
-        {title && <h2 className="text-h2">{title}</h2>}
-        {intro && <p className="mt-2 text-small text-gray-600">{intro}</p>}
+        {title && <h2 className="text-small">{title}</h2>}
+        {intro && <p className="mt-2 text-ui text-gray-600">{intro}</p>}
       </header>
     )}
     {children}

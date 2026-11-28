@@ -21,10 +21,10 @@ export const Field = ({ label, hint, error, className = '', ...rest }: FieldProp
         id={id}
         aria-invalid={!!error}
         aria-describedby={describedBy}
-        className={`w-full rounded-sm border bg-white px-3 py-2 text-small text-ink placeholder:text-gray-600 ${error ? 'border-orange border-2' : 'border-gray-600'} ${className}`}
+        className={`h-[40px] w-full rounded-field border bg-white px-3 text-ui text-ink placeholder:text-gray-600 ${error ? 'border-orange border-2' : 'border-gray-600'} ${className}`}
         {...rest}
       />
-      {hint && !error && <p id={hintId} className="text-caption text-gray-600">{hint}</p>}
+      {hint && !error && <p id={hintId} className="text-note text-gray-600">{hint}</p>}
       {error && <p id={errorId} role="alert" className="text-caption font-semibold text-[#a84a00]">{error}</p>}
     </div>
   )

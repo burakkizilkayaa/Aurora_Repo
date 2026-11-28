@@ -40,7 +40,7 @@ export const Tabs = ({ items, value, onChange, idPrefix, label }: TabsProps) => 
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(item.id)}
             onKeyDown={(event) => move(event, index)}
-            className={`border-b-[3px] px-4 py-3 font-heading text-small font-semibold transition-colors duration-200 ${selected ? 'border-brand text-ink' : 'border-transparent text-gray-600 hover:text-ink'}`}
+            className={`border-b-[3px] px-4 py-3 font-heading text-[12px] font-semibold transition-colors duration-200 ${selected ? 'border-ink text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}
           >
             {item.label}
           </button>

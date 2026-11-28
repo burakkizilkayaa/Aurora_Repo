@@ -11,10 +11,10 @@ export type CardProps = {
 }
 
 export const Card = ({ title, action, raised = false, className = '', children }: CardProps) => (
-  <div className={`rounded-card border border-line bg-white p-5 ${raised ? 'shadow-card' : ''} ${className}`}>
+  <div className={`rounded-card border border-line bg-white p-5 md:p-[30px] ${raised ? 'shadow-card' : ''} ${className}`}>
     {(title || action) && (
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        {title && <h3 className="text-lead">{title}</h3>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        {title && <h3 className="text-small">{title}</h3>}
         {action}
       </div>
     )}

@@ -11,7 +11,7 @@ export const Tag = ({ label, swatch, dashed = false }: TagProps) => (
     {swatch && (
       <span
         aria-hidden
-        className="inline-block size-3 rounded-[3px]"
+        className="inline-block size-3 rounded-[3px] outline outline-1 -outline-offset-1 outline-gray-300"
         style={dashed ? { border: `2px dashed ${swatch}` } : { background: swatch }}
       />
     )}

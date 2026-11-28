@@ -38,7 +38,7 @@ export const validateValue = (raw: number): string | null => {
   return null
 }
 
-const parsePatterns = (csv: string): Patterns => {
+export const parsePatterns =(csv: string): Patterns => {
   const rows = csv.trim().split('\n').slice(1).map((line) => line.split(',').map(Number))
   const column = (i: number) => rows.map((r) => r[i] ?? 0)
   return { weekday: column(1), weekend: column(2), holiday: column(3) }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
-  DAY_COUNT, applyRangeEdit, dayDate, dayKind, daysOfKind, effectiveSlot, formatSlot, initialUsage,
+  DAY_COUNT, applyRangeEdit, dayDate, dayKind, daysOfKind, effectiveSlot, formatSlot,
   setException, setPatternValue, slotOf, validateValue, type PatternKind, type SlotSource, type UsageState,
 } from '../model/usage'
 import { Button, Card, Field, Tag } from '../ui'
+import type { UsageStore } from './useUsageStore'
 
 type Scope = 'selection' | 'pattern'
 type Entry = { label: string; prev: UsageState }
@@ -22,8 +23,8 @@ const SOURCE_BAR: Record<SlotSource, string> = {
   exception: 'bg-orange-strong',
 }
 
-export const UsageEditor = () => {
-  const [usage, setUsage] = useState(initialUsage)
+export const UsageEditor = ({ store }: { store: UsageStore }) => {
+  const { usage, setUsage, status, reset } = store
   const [history, setHistory] = useState<Entry[]>([])
   const [day, setDay] = useState(8)
   const [hours, setHours] = useState<[number, number]>([9, 15])
@@ -96,21 +97,21 @@ export const UsageEditor = () => {
           <div className="grid gap-3 md:grid-cols-3" aria-label="Daily patterns">
             {KINDS.map((k) => (
               <div key={k} className={`rounded-md border-2 p-3 ${k === kind ? 'border-brand bg-brand-vanilla' : 'border-line'}`}>
-                <div className="flex items-baseline justify-between font-heading">
+                <div className="flex items-baseline justify-between font-heading text-small">
                   <span className="font-semibold capitalize">{k}</span>
-                  <span className="text-caption text-gray-600">{daysOfKind(k).length} days</span>
+                  <span className="text-note text-gray-600">{daysOfKind(k).length} days</span>
                 </div>
                 <div className="my-2 flex h-10 items-end gap-px" aria-hidden>
                   {usage.patterns[k].map((v, h) => <div key={h} className="flex-1 bg-gray-400" style={{ height: `${Math.max(v, 2)}%` }} />)}
                 </div>
-                <p className="text-caption text-gray-600">{datesOf(k)} Apr</p>
+                <p className="text-note text-gray-600">{datesOf(k)} Apr</p>
               </div>
             ))}
           </div>
         </Card>
 
         <Card title="5–18 April 2027 (UTC), hourly">
-          <p className="mb-3 text-caption text-gray-600">
+          <p className="mb-3 text-note text-gray-600">
             Click a cell to select an hour, Shift+click to extend. Dot = exception, bar at the bottom = range edit.
           </p>
           <div className="overflow-x-auto">
@@ -158,7 +159,7 @@ export const UsageEditor = () => {
             })}
           </div>
           </div>
-          <p className="mt-3 text-caption text-gray-600">Bars are separate hourly values, not a continuous curve.</p>
+          <p className="mt-3 text-note text-gray-600">Bars are separate hourly values, not a continuous curve.</p>
         </Card>
       </div>
 
@@ -169,7 +170,7 @@ export const UsageEditor = () => {
           className="space-y-4"
           action={<Button variant="white" size="sm" disabled title="Prepared datasets could be pasted or imported here (not designed in this exercise)">Paste / import…</Button>}
         >
-          <fieldset className="space-y-2 text-small">
+          <fieldset className="space-y-2 text-ui">
             <legend className="mb-1 font-heading text-caption font-semibold">Apply to</legend>
             <label className="flex gap-2">
               <input type="radio" className="mt-1.5 accent-ink" checked={scope === 'selection'} onChange={() => setScope('selection')} />
@@ -217,7 +218,7 @@ export const UsageEditor = () => {
           )}
 
           {replacing && ready && (
-            <label className="flex gap-2 rounded-md bg-brand-tint p-3 text-small">
+            <label className="flex gap-2 rounded-md bg-brand-tint p-3 text-ui">
               <input type="checkbox" className="mt-1.5 accent-ink" checked={replaceOk} onChange={(e) => setReplaceOk(e.target.checked)} />
               <span>Replace existing exception ({existing}%) with {values[0]}%</span>
             </label>
@@ -230,7 +231,11 @@ export const UsageEditor = () => {
             <Button variant="outline" onClick={undo} disabled={history.length === 0}>
               Undo last change{history.length > 0 ? `: ${history[history.length - 1]?.label}` : ''} (⌘Z)
             </Button>
-            <Button variant="white" size="sm" onClick={() => { setUsage(initialUsage()); setHistory([]); setInput('') }}>Reset profile</Button>
+            <Button variant="white" size="sm" onClick={() => { void reset(); setHistory([]); setInput('') }}>Reset profile</Button>
+            <span className="text-note text-gray-600">
+              {status === 'saved' && 'Edits are saved in this browser (IndexedDB).'}
+              {status === 'memory' && 'Browser storage is unavailable, so edits last until you reload.'}
+            </span>
           </div>
         </Card>
       </aside>
