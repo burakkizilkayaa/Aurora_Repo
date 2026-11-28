@@ -1,0 +1,254 @@
+# Aurora UX Exercise: Shared-workspace planning tool
+
+React prototype for the Senior UX Designer exercise in `../Project_Brief/Candidate-brief.md`. It is fictional assessment work with two parts in one app (two tabs).
+
+## Run
+
+```
+npm install
+npm run dev      # start the prototype
+npm test         # model tests (Vitest)
+npm run build    # type-check and production build
+```
+
+Stack: Vite, React, TypeScript, Tailwind CSS.
+
+## What is in it
+
+**Part 1, Service configuration** (`src/parts/ServiceConfig.tsx`)
+- Month grid (Jan–Dec 2027) with Available, Capacity and Price rows for Desk bookings and Event space. Visitor access is shown as unchanged.
+- Custom values are highlighted; defaults are muted. Select months with click, Shift (range) or Ctrl/⌘ (add).
+- "Reset to default" removes only the selected setting for the selected months.
+- Event space shows "Needs price" while it is on without a price. Not set is not £0.
+- "Load supplied setup" applies the Task 1 configuration.
+
+**Part 2, Usage profile editor** (`src/parts/UsageEditor.tsx`)
+- Weekday, weekend and holiday patterns with their assigned days, a 14-day hourly overview and a day detail view, all reading the same values.
+- Edit scope is explicit: only the selected slots, or every day of the same pattern at those hours.
+- Preview before applying. Existing exceptions are never replaced silently; replacing one needs an explicit checkbox.
+- Values outside 0–100 are rejected and nothing changes. Undo reverts only the last change.
+- "Paste / import…" is a disabled placeholder; no import flow is designed.
+
+## Model
+
+Pure logic, independent of the UI:
+- `src/model/services.ts`: defaults, per-month overrides, readiness check.
+- `src/model/usage.ts`: precedence is pattern, then range edit, then single-slot exception. Holiday dates override weekday/weekend.
+
+## Data
+
+- `src/daily-usage-template.csv`: the three daily patterns. The app reads its patterns from this file.
+- `src/usage-profile-start.csv`: the 336 effective starting values. Used only by the tests to verify the starting profile; it is not added on top of the patterns.
+
+Both are copies of the files in `../Project_Brief/`. The 12 April 12:00 = 25% exception is defined in code, not read from the CSV.
+
+## Status
+
+Not yet done: written annotations required by the brief (decisions and trade-offs, alternative model, reusable pattern, validation plan, checks) and the choice of which part is the single fully resolved view.
+
+---
+
+# Appendix: Original candidate brief
+
+> Copied verbatim from `Project_Brief/Candidate-brief.md` (headings demoted one level).
+
+## Senior UX Designer — Interaction Design & Workflows
+
+### 1. Candidate brief
+
+Aurora Energy Research builds software that helps people explore complex choices and make informed decisions. Across our products, similar jobs can acquire different forms, controls and upload processes. We want to make these experiences easier to learn and use, without removing the flexibility people need.
+
+For this exercise, use a fictional **shared-workspace planning tool**. A workspace manager plans which services are available and edits an expected-usage profile. All the context and data you need are below. **No energy, property-management or financial expertise is required.** You are designing how people express and revise their intentions—not deciding which business plan is best.
+
+#### The challenge
+
+Design two bounded parts of a desktop experience:
+1. **Design a service-configuration interface:** let the manager set and revise service availability, capacity and prices over time through a coherent workflow—not separate special-case forms.
+2. **Design a time-series editor:** let the manager understand and precisely edit repeated patterns, changing shapes and date-specific exceptions through intuitive interactions.
+
+**The aim is to reduce repeated decisions and actions while keeping scope and consequences clear.** Explore beyond the obvious where it helps. Novelty is valuable only when the result is easier to understand or use; a well-judged familiar pattern can be equally strong. Do not optimise for the fewest clicks at the expense of clarity or control.
+
+These are two parts of **one three-hour exercise**, not three hours per part. They share a product context, but you do not need to join them into an end-to-end product or force both into the same editor.
+
+#### Timebox and approach
+
+**Three hours total, including reading and packaging. Stop at the limit.** Suggested allocation:
+
+| Activity | Minutes |
+|---|---:|
+| Read the brief and supplied examples | 15 |
+| Part 1: explore and resolve the service-setting interaction | 70 |
+| Part 2: explore and resolve the time-series interaction | 70 |
+| Add focused notes, check and package | 25 |
+| **Total** | **180** |
+
+Explore possible approaches before choosing a direction. **For one part, show a materially different interaction model you considered and why you chose your final direction**—not just a different layout. If a reference or analogy influenced you, explain what you borrowed and where it stops being useful. A rough sketch or annotation is sufficient; no additional polished alternative or fixed screen count is required.
+
+**One visually resolved view across the whole submission is sufficient.** Choose either part for that view. Both parts must communicate the key actions and their results; supporting states can be annotated wireframes, sketches or short interaction sequences. A working prototype is welcome, not required. Do not produce two polished mini-products.
+
+#### Part 1 — Design a flexible service-configuration interface
+
+A shared workspace offers services such as desk bookings and event-space hire. Its manager decides which services are available, how much booking capacity to offer and what to charge. These settings may stay the same throughout the year or change at different times.
+
+**Your task is to design the desktop interface the manager uses to configure and revise these settings for January–December 2027, at monthly precision.** Bring the related settings into a coherent workflow without making simple cases feel advanced.
+
+**Design for flexible configurations, not just the example below.** Within the rules and editable settings provided, the manager should be able to:
+- Turn an editable service on or off for any month or combination of months, including separate periods of availability.
+- Keep capacity and price constant or set different values for different months or month ranges, independently of each other and of availability.
+- Keep supplied defaults, replace them for selected months, and later remove a particular customisation without disturbing other settings.
+
+The table defines the services and settings in scope. The worked example gives you a concrete configuration to demonstrate through your interface; its dates and values must not be hard-coded choices or the only supported arrangement.
+
+##### Services and starting configuration
+
+| Service        | Starting availability            | Booking capacity           | Price per booking         | What the manager may change                                                       |
+| -------------- | -------------------------------- | -------------------------- | ------------------------- | --------------------------------------------------------------------------------- |
+| Visitor access | On throughout the year; required | Not applicable             | Not applicable            | Nothing for this exercise                                                         |
+| Desk bookings  | On throughout the year           | **100%**, supplied default | **£10**, supplied default | Availability, capacity and price; values may stay constant or change by month     |
+| Event space    | Off throughout the year          | **60%**, supplied default  | **Not set**; no default   | Availability, capacity and price; a price is required whenever this service is on |
+
+**Booking capacity** means the share of that service's spaces made available for bookings. Services have separate capacities; percentages do not need to add up across services. A supplied default is the value used unless the manager chooses a replacement. Defaults themselves are not edited in this exercise.
+
+##### Task 1 — Configure and check the supplied setup
+
+- **Desk bookings:** on from **March through October**, off otherwise. Use **60% capacity in June–August**, retaining the **100% default** in the other active months. Use the **£10 default price through June**, then **£12 from July through October**.
+- **Event space:** on from **April through September**, off otherwise. Set its required price to **£40 per booking** and leave capacity at its **60% default**.
+- **Visitor access:** remains on and unchanged.
+
+##### Task 2 — Revise one setting without disturbing the rest
+
+Show how the manager **removes only the Desk bookings capacity customisation**, returning June–August to the 100% default without changing availability, custom pricing or the other services.
+
+For both tasks, make **what applies, when it applies and whether it comes from a default or a customisation** understandable. The submission checklist below specifies what to show; other valid configurations can be explained with annotations.
+
+##### Rules and boundaries
+
+- Month ranges include both named months. Changes to one service or setting do not silently change another.
+- Capacity is 0–100%; prices are non-negative numbers. **Not set is not £0**: Event space cannot be considered ready while it is on without a price.
+- Off means the service is inactive, not that all its values become zero. Turning it off need not discard settings that will be useful if it is turned on again.
+- Availability, capacity and price can change independently. A single whole-service choice must not force them to share the same schedule.
+- Choose the representation yourself. A timeline, calendar, table, form, rules view or another approach is not required or preferred.
+- No separate screen for defining service types or changing supplied defaults, financial calculation, booking journey, file-import flow or support for additional services is required.
+
+#### Part 2 — Design a flexible time-series editor
+
+The workspace manager plans how much the workspace is likely to be used at different times. Their **expected-usage profile** records the percentage of capacity expected to be in use each hour—a time series of dated values. It is independent of Part 1's service settings; no calculation or connection between the interfaces is required.
+
+**Your task is to design the desktop editor the manager uses to understand and revise this profile without inspecting or editing hundreds of rows individually.** It must make repeated patterns easy to work with while allowing different shapes and precise exceptions.
+
+**Design for flexible edits, not just the example below.** Within the supplied period, hourly resolution and 0–100% limits, the manager should be able to:
+- Change a repeated weekday, weekend or holiday pattern across the days it applies to, without changing the other patterns.
+- Change the shape or values over a selected dated range without changing other days.
+- Set or change an individual dated value, including an exception to a broader pattern.
+- Understand the overall pattern, inspect exact values and check the scope and result of a change.
+
+**Choose the interaction approach yourself.** Numeric input, direct curve manipulation, a combination or another approach are all possible—not required features or preferred answers. Reduce effort while retaining precision and clear scope. Support other valid values, ranges and shapes, not only the supplied rising segment.
+
+Assume the starting profile below is already loaded. Briefly indicate where a user could bring in or paste a prepared dataset, but **do not design an upload wizard, import mapping or automatic pattern detection**. Focus on the editing interface.
+
+##### Starting profile for the worked example
+
+- Period: **5–18 April 2027**, inclusive: **14 days and 336 hourly values**.
+- All times are **UTC**. Each timestamp labels the start of a one-hour slot. Time-zone conversion and daylight-saving behaviour are out of scope.
+- Values are expected usage from **0–100%**, not probabilities. Zero is a genuine value.
+- The starting profile combines **three representative daily patterns**:
+
+| Daily time range | Weekday usage | Weekend usage | Short-holiday usage |
+|---|---:|---:|---:|
+| 00:00–07:00 | 0% | 0% | 0% |
+| 07:00–09:00 | 20% | 0% | 0% |
+| 09:00–12:00 | 60% | 30% | 10% |
+| 12:00–14:00 | 40% | 50% | 20% |
+| 14:00–18:00 | 80% | 40% | 10% |
+| 18:00–22:00 | 30% | 10% | 0% |
+| 22:00–24:00 | 0% | 0% | 0% |
+
+Apply them using this supplied calendar:
+- **Weekday:** repeats Monday–Friday, except during the holiday period.
+- **Weekend:** repeats Saturday–Sunday, except during the holiday period.
+- **Short holiday:** repeats on **9–11 April inclusive**, a fictional three-day bank-holiday break for this exercise. It replaces the usual weekday/weekend pattern on those dates; it is not added to it. These are supplied exercise dates, not a real public-holiday calendar.
+
+Within this fortnight, the weekday pattern applies on **5–8 and 12–16 April**, the weekend pattern on **17–18 April**, and the holiday pattern on **9–11 April**. The holiday period deliberately includes both a weekday and a weekend.
+
+The **daily time ranges in the table** include their start and exclude their end: 07:00–09:00 covers the 07:00 and 08:00 slots. 24:00 means the end of that day. The calendar date ranges above include both named dates.
+
+There is one **existing individual-value exception**: **Monday 12 April at 12:00 is 25%**, rather than the weekday pattern's 40%. It applies only to that one-hour slot, not every weekday at noon.
+
+##### Worked example — demonstrate your editor
+
+Demonstrate these **two tasks on different days**, in order:
+1. **Rising segment — Tuesday 13 April:** change the **seven hourly values starting at 09:00 through 15:00 inclusive** to **20, 30, 40, 50, 60, 70, 80%**, respectively. Show how the manager makes the change, understands its scope and previews the result. The values are supplied; no formula calculation is required. Only this range changes; the existing 12 April exception stays untouched.
+2. **Single-slot exception — Monday 12 April:** change the existing **12:00 exception from 25% to 65%**. Show how the manager targets only this slot—not every weekday at noon—and checks the result. Preserve the 13 April rising segment.
+
+Make the date, hourly scope and results clear for both tasks. Use the same or different interaction approaches, explaining your choice. This is one editor, not two designs. All unrelated values must remain unchanged.
+
+The expected results are supplied as a check, not an additional calculation task:
+
+| Date, UTC | 09:00 | 10:00 | 11:00 | 12:00 | 13:00 | 14:00 | 15:00 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 13 April — after the rising-segment edit | 20% | 30% | 40% | 50% | 60% | 70% | 80% |
+| 12 April — after the single-slot edit | 60% | 60% | 60% | **65%** | 40% | 80% | 80% |
+
+Make the **weekday, weekend and holiday patterns and their assigned days** understandable. Annotations may explain repeated-pattern editing and other valid variations; no additional worked edits or datasets are required.
+
+Annotate how the manager **undoes the last single-slot change** without undoing the rising segment, and how the interface prevents or handles an invalid value such as **120%**. No separate polished error or undo screens are required.
+
+##### Rules and boundaries
+
+- First determine the applicable daily pattern: the holiday pattern overrides the usual weekday/weekend pattern on the supplied holiday dates. A dated range edit then overrides that daily pattern, while an individual-value exception takes precedence over the range edit. Existing exceptions are not silently removed; replacing one would require an explicit choice.
+- Any views or editing methods you provide must operate on **the same underlying values**. Moving between them must not resample or alter the data. A numeric table, curve view, separate editing modes or particular gesture is not required; the chosen approach must still make precise changes achievable and their results understandable.
+- The fixed data resolution is hourly. You may choose how users navigate or view a day or the fortnight; no granularity selector is required.
+- If you show a line between points, it must not imply additional observations. No mathematical modelling, free-form formula language, interpolation engine or spreadsheet implementation is expected.
+- Use one editor for **one combined time series with three daily patterns**. The patterns and calendar assignments are loaded. No holiday-calendar setup/integration, empty/loading/import-mapping flows, multi-region or multiple independent time-series management, or implemented calculation engine is required.
+
+#### Explain and check — shared across both parts
+
+Use short annotations alongside your designs, not a separate report. Provide these **once across the submission**, except the trade-off for each part:
+- **Decisions:** explain what complexity you removed, what control you preserved and one important trade-off in each part. Include the alternative-model comparison requested above.
+- **Reusable reasoning:** choose one pattern worth sharing. State when to use it, when not to use it, and one behaviour that must remain true wherever it is used—and why. No component specification, additional dataset or knowledge of Aurora's design system is required.
+- **Customer value and validation:** for one part, define a first successful use and one observable sign that the design helped the manager. Choose a consequential assumption and a user task to test it; name a misunderstanding or unintended consequence that would make you reconsider. Propose the check; do not conduct research or invent results.
+- **Checks and tools:** note one thing you checked or corrected. If you used AI, explain where it helped and how you verified the result; no prompt log is required.
+
+#### Tools and submission
+
+**AI is encouraged** for exploration, prototyping and critique, alongside sketches, Figma, spreadsheets or code. Use only supplied or otherwise shareable material and remain responsible for the result. No paid tool, code, deployment or private Aurora access is required. Traditional methods are equally acceptable.
+
+##### Submission checklist
+
+Submit a viewable link or PDF covering the following. **Rows describe evidence, not required screens**: one view or sequence may cover several rows.
+
+| Item | What to include |
+|---|---|
+| **Part 1 · Task 1: configure** | One configuration-interface design showing how Desk bookings are set up and how the full supplied setup is checked. Event space operations may be annotated; show Visitor access as unchanged. |
+| **Part 1 · Task 2: revise** | The capacity-reset action and resulting state, making clear which settings stay unchanged. |
+| **Part 2 · Task 1: range edit** | One editor showing the daily patterns and assigned days, the selected 13 April range, the change interaction, preview and applied result. |
+| **Part 2 · Task 2: single-slot edit** | The same editor targeting 12 April noon, the change interaction and result; annotate undo and invalid-value handling. |
+| **Shared evidence** | The four short notes above, including one alternative-model comparison across either part. |
+
+**Resolve one view visually across the whole submission.** Other evidence can be annotated wireframes, sketches or interaction sequences. No working code or prototype is required; if code needs setup, include screenshots.
+
+We will discuss your submission in a **60-minute walkthrough**, including a brief discussion of relevant past work on reframing, reuse or delivery. Existing portfolio material or an anonymised verbal example is sufficient—no new case study or live redesign. The invitation will confirm timing and a contact for questions or reasonable adjustments. This is fictional assessment work, not unpaid product delivery.
+
+#### What we are looking for
+
+- Clear mental models that make complex intentions easier to express and revise.
+- Coherent treatment of similar workflows without forcing different jobs into one unsuitable pattern.
+- Precise, understandable scope, defaults, exceptions and consequences.
+- Discoverable interactions, useful feedback, accessible alternatives and recovery.
+- Deliberate visual hierarchy and appropriate prototyping fidelity.
+- Reasoned alternatives, customer-value judgement and a focused validation approach.
+
+---
+
+### 2. Optional data files
+
+**The tables and instructions above are sufficient. Skip these files if you do not need them.** They are convenience inputs for prototyping, not extra requirements.
+
+Extract the ZIP before opening its files. The two CSVs sit alongside this brief and can be opened in a spreadsheet or text editor.
+
+- [`daily-usage-template.csv`](daily-usage-template.csv): the three daily patterns as 24 hourly rows. `hour_utc` is the start hour; `weekday_usage_pct`, `weekend_usage_pct` and `holiday_usage_pct` give the corresponding percentages from 0–100. Apply the calendar assignments above when choosing a column for a date.
+- [`usage-profile-start.csv`](usage-profile-start.csv): all 336 dated hourly rows, with the weekday/weekend/holiday patterns already applied to their assigned dates and the existing **12 April 12:00 = 25%** exception already applied. `timestamp_utc` uses ISO 8601 UTC timestamps; `usage_pct` contains the effective starting value.
+
+Both files are fictional. The full CSV contains effective values, not a prescribed rule-storage format. The brief supplies the daily patterns, calendar assignments and individual exception; you do not need to infer rules from an arbitrary uploaded file. Do not use both files as additive data or apply the holiday pattern or 25% exception twice.
+
+The files describe the starting state, **not the requested final edit**. There are no missing values. No real client data or source screenshots are included.
