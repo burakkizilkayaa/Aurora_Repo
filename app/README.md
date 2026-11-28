@@ -16,8 +16,9 @@ Stack: Vite, React, TypeScript, Tailwind CSS.
 ## What is in it
 
 **Part 1, Service configuration** (`src/parts/ServiceConfig.tsx`)
-- Month grid (Jan–Dec 2027) with Available, Capacity and Price rows for Desk bookings and Event space. Visitor access is shown as unchanged.
-- Custom values are highlighted; defaults are muted. Select months with click, Shift (range) or Ctrl/⌘ (add).
+- Month grid (Jan–Dec 2027) with Available, Capacity and Price rows for Desk bookings and Event space. Visitor access is shown as unchanged. Each card shows a status badge, an "n of 12 months open" count and a Turn all on/off shortcut (`src/parts/ServiceCard.tsx`).
+- Availability is a row of switches (Shift-click for a range). Capacity and price are editable fields: type to set one month, Esc cancels, invalid values are rejected with a message.
+- Custom values are highlighted; defaults are muted; off months are dashed. Select months in a capacity/price row with click, Shift (range) or Ctrl/⌘ (add) to use the side panel.
 - "Reset to default" removes only the selected setting for the selected months.
 - Event space shows "Needs price" while it is on without a price. Not set is not £0.
 - "Load supplied setup" applies the Task 1 configuration.
@@ -41,6 +42,43 @@ Pure logic, independent of the UI:
 - `src/usage-profile-start.csv`: the 336 effective starting values. Used only by the tests to verify the starting profile; it is not added on top of the patterns.
 
 Both are copies of the files in `../Project_Brief/`. The 12 April 12:00 = 25% exception is defined in code, not read from the CSV.
+
+## Design system
+
+The visual language (colours, type, layout, component shapes) is modelled on the public auroraer.com website. This is a style reference only: no logo, brand name, images or site copy are used, and the app title stays "Shared-workspace planning tool". Fonts come from the `@fontsource` npm packages, not from the site.
+
+Tokens live in `src/index.css` under `@theme`, so Tailwind exposes them as utilities (`bg-brand`, `text-gray-600`, `rounded-card`, `shadow-card`).
+
+| Group | Tokens |
+|---|---|
+| Brand | `brand` #ffcc00, `brand-shade` #ffd940, `brand-light` #ffe57f, `brand-tint` #fff2bf, `brand-vanilla` #fff9df |
+| Neutrals | `ink` #1d1d1d, `ink-soft` #2c2c2c, `ink-muted` #3c3c3c, `gray-600` #6d6d6c, `gray-400` #9d9d9d, `gray-300` #cecece, `gray-200` #e5e5e5, `gray-100` #f7f7f7, `line` #e7e7e5 |
+| Accents | `teal` #288184, `green` #00be86, `orange` #ee791a, `orange-strong` #c75a00, `royal` #0069b4 |
+| Type | Headings Inter 600 (line-height 1.2), body Lato 400 at 18px/1.6. Sizes: display 90, h1 52, h2 32, lead 24, body 18, small 16, caption 14 |
+| Shape | Radius: button 5px, small 8px, medium 12px, card 20px, pill 50px. Shadow: card `0 4px 30px rgba(0,0,0,.1)` |
+| Layout | Container 1170px (page) or 1280px (wide), section spacing 20 / 40 / 60px |
+
+**Colour roles in the two screens**
+- Yellow tint with a dark border: a customised value or a selected hour. Grey: a default value or a pattern value.
+- Teal: a range edit. `orange-strong`: an exception, and "Not set". Dashed outline: a preview or a missing value.
+- Yellow is only ever paired with black text. `orange-strong` (4.3:1 on white) is used instead of `orange` (2.8:1) for text, borders and chart marks.
+
+**Components** (`src/ui/`, exported from `src/ui/index.ts`)
+
+| Component | Purpose |
+|---|---|
+| `Button` | Variants `dark`, `yellow`, `white`, `outline`; sizes `md`, `sm` |
+| `Badge` | Status pill: `neutral`, `success`, `warning`, `danger`, `info` |
+| `Tag` | Legend entry with a colour swatch (optionally dashed) |
+| `Field` | Labelled input with hint and error; wires `aria-invalid` and `aria-describedby` |
+| `Card` | Panel with optional title, action slot and soft shadow |
+| `Container`, `Section` | Page width and titled sections |
+| `Tabs` | Accessible tablist with arrow-key navigation |
+| `SiteHeader` | Thin yellow band plus sticky white bar with the tabs |
+
+All variants are shown on one page: run `npm run dev` and open `/ui-preview.html`.
+
+**Checked:** text and graphic colour pairs were measured against WCAG contrast thresholds, and both screens were checked at 1280, 900 and 390px with no horizontal page scroll. At 390px the month grid and the hourly views scroll inside their cards. Known gaps: the selected-tab underline and the default month-cell borders are low contrast on their own, and the exception bars rely on the printed value and `aria-label` as well as colour.
 
 ## Status
 
