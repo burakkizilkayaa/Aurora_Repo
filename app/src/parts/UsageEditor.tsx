@@ -3,7 +3,7 @@ import {
   DAY_COUNT, FIRST_DAY, applyRangeEdit, dayDate, dayKind, daysOfKind, effectiveSlot, formatSlot,
   setException, setPatternValue, slotOf, type PatternKind, type SlotSource, type UsageState,
 } from '../model/usage'
-import { Button, Card, ChevronIcon, Tag } from '../ui'
+import { Button, Card, ChevronIcon } from '../ui'
 import { parsePastedValues } from './usagePaste'
 import { checkValueText } from './usageValues'
 import { describeLayers, slotLayers } from './usageLayers'

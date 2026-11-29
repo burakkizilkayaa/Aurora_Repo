@@ -428,7 +428,7 @@ const wrapperStyle = (off: boolean, invalid: boolean) => {
   return off ? 'bg-gray-100 text-gray-600' : 'bg-white text-ink hover:bg-gray-50'
 }
 
-const CellInput = ({ setting, value, custom, off, selected, invalid, label, onSelect, onCommit, onDragStart, onDragEnter }: CellInputProps) => {
+const CellInput = ({ setting, value, off, selected, invalid, label, onSelect, onCommit, onDragStart, onDragEnter }: CellInputProps) => {
   const [draft, setDraft] = useState<string | null>(null)
   const cancelled = useRef(false)
   const freshFocus = useRef(false)
