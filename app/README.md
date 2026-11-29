@@ -16,11 +16,13 @@ Stack: Vite, React, TypeScript, Tailwind CSS.
 
 ## Share it as a link
 
+**Live prototype:** https://serene-paprenjak-ddd869.netlify.app (sign in with `Burak` / `123`; works on desktop and on a phone).
+
 `npm run build` writes the finished prototype to `dist/` (about 1.6 MB, not committed). It uses relative paths (`base: './'` in `vite.config.ts`), so the folder works from any address or sub-folder, and the Excel code loads only when it is used.
 
 **Connect the repository once, then every push publishes itself.** Both services are free and work with a private repository.
 
-- **Netlify:** app.netlify.com → *Add new site* → *Import an existing project* → GitHub → choose `Aurora_Repo` (allow access to the private repository). Set **Base directory** to `app`; the build command (`npm run build`), the publish folder (`dist`) and Node 22 come from `app/netlify.toml`. After the first deploy, *Site configuration → Change site name* gives a readable address such as `https://workspace-planner.netlify.app`.
+- **Netlify:** app.netlify.com → *Add new site* → *Import an existing project* → GitHub → choose `Aurora_Repo` (the repository is public). Set **Base directory** to `app`; the build command (`npm run build`), the publish folder (`dist`) and Node 22 come from `app/netlify.toml`. After the first deploy, *Site configuration → Change site name* gives a readable address which is how the live link above was named.
 - **Vercel:** vercel.com → *Add New → Project* → import `Aurora_Repo` → set **Root Directory** to `app` (Vite is detected automatically) → *Deploy*.
 - **No account, one time:** run `npm run build`, then drag the `dist` folder onto app.netlify.com/drop, or zip it and send it.
 
