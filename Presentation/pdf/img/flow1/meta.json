@@ -1,0 +1,222 @@
+[
+ {
+  "i": 0,
+  "name": "start",
+  "file": "01_start.png",
+  "w": 1280,
+  "h": 800,
+  "via": null,
+  "label": null,
+  "title": "Start: the brief's starting setup"
+ },
+ {
+  "i": 1,
+  "name": "months_off",
+  "file": "02_months_off.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 218,
+   "y": 185,
+   "w": 20,
+   "h": 20
+  },
+  "label": "Untick Jan, Feb, Nov, Dec",
+  "title": "Desk is open Mar–Oct only"
+ },
+ {
+  "i": 2,
+  "name": "select_capacity",
+  "file": "03_select_capacity.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 654,
+   "y": 230,
+   "w": 21,
+   "h": 22
+  },
+  "label": "Click Jun, Shift-click Aug in the Capacity row",
+  "title": "Jun–Aug selected: the panel opens"
+ },
+ {
+  "i": 3,
+  "name": "type_60",
+  "file": "04_type_60.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 299,
+   "y": 404,
+   "w": 170,
+   "h": 28
+  },
+  "label": "Type 60 in the panel",
+  "title": "Type 60"
+ },
+ {
+  "i": 4,
+  "name": "applied_capacity",
+  "file": "05_applied_capacity.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 1067,
+   "y": 399,
+   "w": 71,
+   "h": 38
+  },
+  "label": "Click Apply",
+  "title": "Applied: 60% custom Jun–Aug"
+ },
+ {
+  "i": 5,
+  "name": "select_price",
+  "file": "06_select_price.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 755,
+   "y": 278,
+   "w": 14,
+   "h": 22
+  },
+  "label": "Click Jul, Shift-click Oct in the Price row",
+  "title": "Jul–Oct selected in Price"
+ },
+ {
+  "i": 6,
+  "name": "applied_price",
+  "file": "07_applied_price.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 486,
+   "y": 404,
+   "w": 170,
+   "h": 28
+  },
+  "label": "Type 12, then Apply",
+  "title": "Applied: £12 from Jul; the Check reads it"
+ },
+ {
+  "i": 7,
+  "name": "event_open",
+  "file": "08_event_open.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 53,
+   "y": 640,
+   "w": 212,
+   "h": 41
+  },
+  "label": "Click the Event space header",
+  "title": "Event space card opened"
+ },
+ {
+  "i": 8,
+  "name": "event_months_on",
+  "file": "09_event_months_on.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 474,
+   "y": 276,
+   "w": 20,
+   "h": 20
+  },
+  "label": "Tick Apr, Shift-click Sep",
+  "title": "Apr–Sep on: Needs price"
+ },
+ {
+  "i": 9,
+  "name": "event_ready",
+  "file": "10_event_ready.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 462,
+   "y": 369,
+   "w": 76,
+   "h": 22
+  },
+  "label": "Select Apr–Sep in Price, type 40, Apply",
+  "title": "Price £40: Event space is Ready"
+ },
+ {
+  "i": 10,
+  "name": "desk_open_again",
+  "file": "11_desk_open_again.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 53,
+   "y": 119,
+   "w": 392,
+   "h": 41
+  },
+  "label": "Click the Desk bookings header",
+  "title": "Back to Desk bookings"
+ },
+ {
+  "i": 11,
+  "name": "select_for_reset",
+  "file": "12_select_for_reset.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 658,
+   "y": 230,
+   "w": 14,
+   "h": 22
+  },
+  "label": "Click Jun, Shift-click Aug in Capacity",
+  "title": "Jun–Aug capacity selected"
+ },
+ {
+  "i": 12,
+  "name": "reset_notice",
+  "file": "13_reset_notice.png",
+  "w": 1280,
+  "h": 832,
+  "via": {
+   "x": 858,
+   "y": 399,
+   "w": 201,
+   "h": 38
+  },
+  "label": "Click Reset to default (3 custom)",
+  "title": "Reset: the notice says what changed and what did not"
+ },
+ {
+  "i": 13,
+  "name": "undo",
+  "file": "14_undo.png",
+  "w": 1280,
+  "h": 800,
+  "via": {
+   "x": 905,
+   "y": 180,
+   "w": 34,
+   "h": 22
+  },
+  "label": "Click Undo",
+  "title": "Undo brings the customisation back"
+ },
+ {
+  "i": 14,
+  "name": "invalid_120",
+  "file": "15_invalid_120.png",
+  "w": 1280,
+  "h": 805,
+  "via": {
+   "x": 658,
+   "y": 230,
+   "w": 14,
+   "h": 22
+  },
+  "label": "Select Jun–Aug, type 120",
+  "title": "Invalid value: nothing can be applied"
+ }
+]

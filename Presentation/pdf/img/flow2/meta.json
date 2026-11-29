@@ -1,0 +1,267 @@
+[
+ {
+  "i": 0,
+  "name": "p1_start",
+  "file": "01_p1_start.png",
+  "w": 1280,
+  "h": 800,
+  "via": null,
+  "label": null,
+  "title": "Part 1 is where the app opens"
+ },
+ {
+  "i": 1,
+  "name": "p2_start",
+  "file": "02_p2_start.png",
+  "w": 1280,
+  "h": 1281,
+  "via": {
+   "x": 641,
+   "y": 11,
+   "w": 44,
+   "h": 28
+  },
+  "label": "Click P2 in the header toggle",
+  "title": "Part 2: the loaded profile, nothing selected"
+ },
+ {
+  "i": 2,
+  "name": "select_range",
+  "file": "03_select_range.png",
+  "w": 1280,
+  "h": 1281,
+  "via": {
+   "x": 385,
+   "y": 644,
+   "w": 64,
+   "h": 28
+  },
+  "label": "Click 09:00, Shift-click 15:00 on Tue 13 Apr",
+  "title": "Tue 13 Apr 09:00–15:00 selected"
+ },
+ {
+  "i": 3,
+  "name": "type_list",
+  "file": "04_type_list.png",
+  "w": 1280,
+  "h": 1281,
+  "via": {
+   "x": 544,
+   "y": 862,
+   "w": 230,
+   "h": 28
+  },
+  "label": "Type 20, 30, 40, 50, 60, 70, 80",
+  "title": "Seven values typed: preview on the table"
+ },
+ {
+  "i": 4,
+  "name": "range_applied",
+  "file": "05_range_applied.png",
+  "w": 1280,
+  "h": 1308,
+  "via": {
+   "x": 1143,
+   "y": 857,
+   "w": 71,
+   "h": 38
+  },
+  "label": "Click Apply",
+  "title": "Applied to 13 Apr only"
+ },
+ {
+  "i": 5,
+  "name": "select_slot",
+  "file": "06_select_slot.png",
+  "w": 1280,
+  "h": 1308,
+  "via": {
+   "x": 580,
+   "y": 613,
+   "w": 64,
+   "h": 28
+  },
+  "label": "Click Mon 12 Apr 12:00",
+  "title": "Mon 12 Apr 12:00 selected"
+ },
+ {
+  "i": 6,
+  "name": "type_65",
+  "file": "07_type_65.png",
+  "w": 1280,
+  "h": 1354,
+  "via": {
+   "x": 493,
+   "y": 862,
+   "w": 230,
+   "h": 28
+  },
+  "label": "Type 65",
+  "title": "65 typed: replacing an exception needs a confirmation"
+ },
+ {
+  "i": 7,
+  "name": "confirm_replace",
+  "file": "08_confirm_replace.png",
+  "w": 1280,
+  "h": 1354,
+  "via": {
+   "x": 78,
+   "y": 912,
+   "w": 20,
+   "h": 20
+  },
+  "label": "Tick “Replace the existing exception”",
+  "title": "Confirmed: Apply is now on"
+ },
+ {
+  "i": 8,
+  "name": "slot_applied",
+  "file": "09_slot_applied.png",
+  "w": 1280,
+  "h": 1308,
+  "via": {
+   "x": 1143,
+   "y": 857,
+   "w": 71,
+   "h": 38
+  },
+  "label": "Click Apply",
+  "title": "Applied: 12:00 is 65%, 13 Apr is preserved"
+ },
+ {
+  "i": 9,
+  "name": "undo",
+  "file": "10_undo.png",
+  "w": 1280,
+  "h": 1308,
+  "via": {
+   "x": 912,
+   "y": 857,
+   "w": 101,
+   "h": 38
+  },
+  "label": "Click Undo (⌘Z)",
+  "title": "Undo reverts only the single slot"
+ },
+ {
+  "i": 10,
+  "name": "invalid_120",
+  "file": "11_invalid_120.png",
+  "w": 1280,
+  "h": 1335,
+  "via": {
+   "x": 709,
+   "y": 644,
+   "w": 64,
+   "h": 28
+  },
+  "label": "Click Tue 13 Apr 14:00, type 120",
+  "title": "Invalid value: nothing can be applied"
+ },
+ {
+  "i": 11,
+  "name": "paste_box",
+  "file": "12_paste_box.png",
+  "w": 1280,
+  "h": 1562,
+  "via": {
+   "x": 825,
+   "y": 857,
+   "w": 79,
+   "h": 38
+  },
+  "label": "Click Paste…",
+  "title": "Paste values"
+ },
+ {
+  "i": 12,
+  "name": "reset_profile",
+  "file": "13_reset_profile.png",
+  "w": 1280,
+  "h": 1281,
+  "via": {
+   "x": 1021,
+   "y": 857,
+   "w": 114,
+   "h": 38
+  },
+  "label": "Click Reset profile",
+  "title": "Reset profile: back to the loaded data"
+ },
+ {
+  "i": 13,
+  "name": "pattern_selected",
+  "file": "14_pattern_selected.png",
+  "w": 1280,
+  "h": 1304,
+  "via": {
+   "x": 53,
+   "y": 119,
+   "w": 383,
+   "h": 88
+  },
+  "label": "Click the Weekday card",
+  "title": "Weekday pattern selected: its days are outlined"
+ },
+ {
+  "i": 14,
+  "name": "pattern_typed",
+  "file": "15_pattern_typed.png",
+  "w": 1280,
+  "h": 1372,
+  "via": {
+   "x": 559,
+   "y": 862,
+   "w": 230,
+   "h": 28
+  },
+  "label": "Type 70",
+  "title": "70 typed: preview on every weekday"
+ },
+ {
+  "i": 15,
+  "name": "pattern_applied",
+  "file": "16_pattern_applied.png",
+  "w": 1280,
+  "h": 1331,
+  "via": {
+   "x": 1143,
+   "y": 857,
+   "w": 71,
+   "h": 38
+  },
+  "label": "Click Apply",
+  "title": "Weekday pattern applied; the exception stays"
+ },
+ {
+  "i": 16,
+  "name": "deselected",
+  "file": "17_deselected.png",
+  "w": 1280,
+  "h": 1250,
+  "via": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 51
+  },
+  "label": "Click anywhere outside the selection",
+  "title": "Click outside: selection cleared"
+ },
+ {
+  "i": 17,
+  "name": "filters_open",
+  "file": "18_filters_open.png",
+  "w": 1280,
+  "h": 1352,
+  "via": {
+   "x": 1145,
+   "y": 257,
+   "w": 82,
+   "h": 32
+  },
+  "label": "Click Filters",
+  "title": "Filters and date range"
+ }
+]
