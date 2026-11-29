@@ -14,6 +14,23 @@ npm run build    # type-check and production build
 Stack: Vite, React, TypeScript, Tailwind CSS.
 
 
+## Share it as a link
+
+`npm run build` writes the finished prototype to `dist/` (about 1.6 MB, not committed). It uses relative paths (`base: './'` in `vite.config.ts`), so the folder works from any address or sub-folder, and the Excel code loads only when it is used.
+
+**Connect the repository once, then every push publishes itself.** Both services are free and work with a private repository.
+
+- **Netlify:** app.netlify.com → *Add new site* → *Import an existing project* → GitHub → choose `Aurora_Repo` (allow access to the private repository). Set **Base directory** to `app`; the build command (`npm run build`), the publish folder (`dist`) and Node 22 come from `app/netlify.toml`. After the first deploy, *Site configuration → Change site name* gives a readable address such as `https://workspace-planner.netlify.app`.
+- **Vercel:** vercel.com → *Add New → Project* → import `Aurora_Repo` → set **Root Directory** to `app` (Vite is detected automatically) → *Deploy*.
+- **No account, one time:** run `npm run build`, then drag the `dist` folder onto app.netlify.com/drop, or zip it and send it.
+
+**More prototypes:** put each in its own folder next to `app/` (its own `package.json` and `netlify.toml`) and connect it as another site with that folder as the base directory. Each one gets its own link and its own deploys.
+
+**Things to know before sharing a link**
+- Anyone who has the address can open it. The page asks search engines not to list it (`noindex`), but that is not protection. Password protection is a paid feature on both services; otherwise share the zip.
+- The sign-in screen is a demo gate (see below), not security.
+- The built site contains only the app and the fictional data (including the two CSV seed files); the brief and these notes are not part of it. Do not put real data in a shared prototype.
+
 ## Sign-in
 
 The app **opens on the main screen**, already signed in as Burak. **Sign out** (top right) leads to the sign-in screen: user name `Burak`, password `123` (the user name ignores case) signs back in. A sign-out is remembered for the browser tab (`sessionStorage`), so reloading after it still shows the sign-in screen, and opening the app in a new tab starts on the main screen again. Nothing in the workspace (including its browser storage) is opened while signed out. **This is a demo gate, not security:** the credentials are in the front-end code (`src/parts/auth.ts`) and can be read in the page source. A real product needs a server, hashed passwords and per-user data.

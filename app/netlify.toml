@@ -1,0 +1,13 @@
+# Netlify: set "Base directory" to `app` when connecting the repository (this file is read from there).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# A shared prototype link should not show up in search results.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
