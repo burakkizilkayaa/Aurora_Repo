@@ -18,7 +18,8 @@ const rowHint = (row: Row, id: ServiceId) => {
 }
 
 /** 148px label column, then 12 month columns that are never narrower than the 70px field. */
-const GRID = 'grid grid-cols-[148px_repeat(12,minmax(78px,1fr))] items-center'
+const LABEL_COLUMN = 148
+const MONTH_MIN = 78
 
 export const serviceCardId = (id: ServiceId) => `service-${id}`
 
@@ -162,51 +163,71 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
           <div className="pt-3">
       {notice}
 
-      <div className="overflow-x-auto pb-2">
-        <div className={`min-w-[1090px] ${drag ? 'select-none [&_input]:cursor-crosshair' : ''}`}>
-          <div className={`${GRID} border-b border-line pb-2.5`}>
-            <RowLabel row="available" id={id} />
-            {MONTHS.map((month, m) => (
-              <MonthCheckbox
-                key={month}
-                month={month}
-                on={service.available[m]}
-                label={`${service.label} available in ${month}`}
-                onToggle={(shift) => toggle(m, shift)}
-              />
-            ))}
-          </div>
-
-          {(['capacity', 'price'] as Setting[]).map((setting, i) => (
-            <div key={setting} className={`${GRID} py-2 ${i === 0 ? 'border-b border-line' : ''}`}>
-              <RowLabel row={setting} id={id} onSelectAll={() => { setError(null); onSelectRange(id, setting, range(0, 11)) }} />
-              {MONTHS.map((month, m) => {
-                const r = resolveSetting(service, setting, m)
-                return (
-                  <CellInput
-                    key={month}
-                    setting={setting}
-                    value={r.value}
-                    custom={r.source === 'custom'}
-                    off={!service.available[m]}
-                    selected={selected?.id === id && selected.lane === setting && selected.months.includes(m)}
-                    invalid={error?.key === `${setting}-${m}`}
-                    label={`${service.label} ${setting} in ${month}${r.source === 'custom' ? ', custom' : r.value === null ? ', not set' : ', default'}${service.available[m] ? '' : ', service off'}`}
-                    onSelect={(shift, meta) => { setError(null); onPick(id, setting, m, shift, meta) }}
-                    onDragStart={() => { moved.current = false; setDrag({ lane: setting, anchor: m }) }}
-                    onDragEnter={() => dragEnter(setting, m)}
-                    onCommit={(text) => commit(setting, m, text)}
+      <div className="overflow-x-auto rounded-field border border-gray-300">
+        <table
+          className={`table-fixed border-collapse text-center ${drag ? 'select-none [&_input]:cursor-crosshair' : ''}`}
+          style={{ minWidth: LABEL_COLUMN + 12 * MONTH_MIN, width: 'calc(100% + 2px)', margin: -1 }}
+        >
+          <caption className="sr-only">{service.label} by month, 2027: availability, capacity, price and price trend</caption>
+          <colgroup>
+            <col style={{ width: LABEL_COLUMN }} />
+            {MONTHS.map((month) => <col key={month} />)}
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" className="border border-gray-300 bg-gray-100 px-3 py-1 text-left font-heading text-caption font-semibold text-gray-600">
+                <RowLabel row="available" id={id} />
+              </th>
+              {MONTHS.map((month, m) => (
+                <th key={month} scope="col" className="border border-gray-300 bg-gray-100 p-0">
+                  <MonthCheckbox
+                    month={month}
+                    on={service.available[m]}
+                    label={`${service.label} available in ${month}`}
+                    onToggle={(shift) => toggle(m, shift)}
                   />
-                )
-              })}
-            </div>
-          ))}
-
-          <div className={`${GRID} border-t border-line pt-1.5`}>
-            <RowLabel row="trend" id={id} />
-            <PriceTrend points={trendPoints} />
-          </div>
-        </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(['capacity', 'price'] as Setting[]).map((setting) => (
+              <tr key={setting}>
+                <th scope="row" className="border border-gray-300 bg-white px-3 py-1.5 text-left font-normal">
+                  <RowLabel row={setting} id={id} onSelectAll={() => { setError(null); onSelectRange(id, setting, range(0, 11)) }} />
+                </th>
+                {MONTHS.map((month, m) => {
+                  const r = resolveSetting(service, setting, m)
+                  return (
+                    <td key={month} className="h-px border border-gray-300 p-0">
+                      <CellInput
+                        setting={setting}
+                        value={r.value}
+                        custom={r.source === 'custom'}
+                        off={!service.available[m]}
+                        selected={selected?.id === id && selected.lane === setting && selected.months.includes(m)}
+                        invalid={error?.key === `${setting}-${m}`}
+                        label={`${service.label} ${setting} in ${month}${r.source === 'custom' ? ', custom' : r.value === null ? ', not set' : ', default'}${service.available[m] ? '' : ', service off'}`}
+                        onSelect={(shift, meta) => { setError(null); onPick(id, setting, m, shift, meta) }}
+                        onDragStart={() => { moved.current = false; setDrag({ lane: setting, anchor: m }) }}
+                        onDragEnter={() => dragEnter(setting, m)}
+                        onCommit={(text) => commit(setting, m, text)}
+                      />
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+            <tr>
+              <th scope="row" className="border border-gray-300 bg-gray-100 px-3 py-1.5 text-left font-normal">
+                <RowLabel row="trend" id={id} />
+              </th>
+              <td colSpan={12} className="border border-gray-300 bg-white px-0 py-1.5">
+                <PriceTrend points={trendPoints} />
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       {error && <p role="alert" className="mt-2 text-caption font-semibold text-[#a84a00]">{error.message}</p>}
@@ -221,8 +242,8 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
           Turning a month off keeps its capacity and price. They come back when you turn it on again.
         </span>
         <span className="flex items-center gap-2">
-          <span aria-hidden className="inline-block h-[14px] w-[20px] rounded-[4px] border border-dashed border-gray-400" />
-          Kept while off
+          <span aria-hidden className="inline-block h-[14px] w-[20px] rounded-[4px] border border-gray-300 bg-gray-100" />
+          Off
         </span>
       </div>
           </div>
@@ -259,7 +280,7 @@ const WrittenCheck = ({ service }: { service: ServiceConfig }) => {
                   const text = runText(setting, run)
                   return (
                     <span key={`${run.from}-${run.value}`}>
-                      <span className={`rounded-sm px-1 ${run.source === 'custom' && run.value !== null ? 'bg-brand-tint font-semibold' : run.value === null ? 'font-semibold text-[#a84a00]' : ''}`}>
+                      <span className={`rounded-sm px-1 ${run.value === null ? 'text-gray-600' : ''}`}>
                         {text.value}{text.source && ` ${text.source}`}
                       </span>{' '}
                       {text.months}
@@ -283,12 +304,12 @@ const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', '
 const MiniPriceBars = ({ points }: { points: TrendPoint[] }) => {
   const max = Math.max(0, ...points.map((p) => p?.value ?? 0))
   return (
-    <div aria-hidden title="Price by month: yellow = custom, teal = default, dashed = closed or not priced" className="flex items-end gap-[3px]">
+    <div aria-hidden title="Price by month. Dashed = closed or not priced" className="flex items-end gap-[3px]">
       {points.map((point, m) => (
         <div key={m} className="flex w-[14px] flex-col items-center gap-0.5">
           <div className="flex h-[26px] w-full items-end">
             {point && max > 0
-              ? <span className={`block w-full rounded-t-[2px] ${point.custom ? 'border border-b-0 border-ink bg-brand' : 'bg-teal'}`} style={{ height: `${Math.max(4, Math.round((point.value / max) * 26))}px` }} />
+              ? <span className={`block w-full rounded-t-[2px] bg-teal`} style={{ height: `${Math.max(4, Math.round((point.value / max) * 26))}px` }} />
               : <span className="mb-px block w-full border-t-2 border-dashed border-gray-300" />}
           </div>
           <span className="text-[11px] leading-none text-gray-600">{MONTH_INITIALS[m]}</span>
@@ -311,7 +332,7 @@ const PriceTrend = ({ points }: { points: TrendPoint[] }) => {
   const y = (value: number) => (max === min ? (TREND_TOP + TREND_BOTTOM) / 2 : TREND_BOTTOM - ((value - min) / (max - min)) * (TREND_BOTTOM - TREND_TOP))
 
   return (
-    <div aria-hidden className="relative col-span-12" style={{ height: TREND_HEIGHT }}>
+    <div aria-hidden className="relative" style={{ height: TREND_HEIGHT }}>
       <svg width="100%" height={TREND_HEIGHT} className="absolute inset-0 overflow-visible">
         {points.map((point, m) => {
           const next = points[m + 1]
@@ -325,7 +346,7 @@ const PriceTrend = ({ points }: { points: TrendPoint[] }) => {
         })}
         {points.map((point, m) => point && (
           <g key={`dot-${m}`}>
-            <circle cx={x(m)} cy={y(point.value)} r="5" fill={point.custom ? '#ffcc00' : '#ffffff'} stroke="#1d1d1d" strokeWidth="1.5" />
+            <circle cx={x(m)} cy={y(point.value)} r="5" fill="#ffffff" stroke="#1d1d1d" strokeWidth="1.5" />
             {points[m - 1]?.value !== point.value && (
               <text
                 x={x(m)}
@@ -402,12 +423,9 @@ type CellInputProps = {
   onDragEnter: () => void
 }
 
-const wrapperStyle = (custom: boolean, off: boolean, notSet: boolean, invalid: boolean) => {
-  if (invalid) return 'border-2 border-orange-strong bg-white text-ink'
-  if (off) return custom ? 'border-gray-600 bg-gray-100 font-semibold text-gray-600' : 'border-dashed border-gray-300 bg-gray-100 text-gray-600'
-  if (notSet) return 'border-dashed border-orange-strong bg-white text-ink'
-  if (custom) return 'border-ink bg-brand-tint font-semibold text-ink'
-  return 'border-gray-300 bg-white text-ink hover:border-gray-400'
+const wrapperStyle = (off: boolean, invalid: boolean) => {
+  if (invalid) return 'bg-white text-ink ring-2 ring-inset ring-orange-strong'
+  return off ? 'bg-gray-100 text-gray-600' : 'bg-white text-ink hover:bg-gray-50'
 }
 
 const CellInput = ({ setting, value, custom, off, selected, invalid, label, onSelect, onCommit, onDragStart, onDragEnter }: CellInputProps) => {
@@ -421,9 +439,9 @@ const CellInput = ({ setting, value, custom, off, selected, invalid, label, onSe
     <div
       onMouseDown={(e) => { if (e.button === 0 && !e.shiftKey && !e.metaKey && !e.ctrlKey) onDragStart() }}
       onMouseEnter={onDragEnter}
-      className={`flex w-[70px] items-center justify-self-center rounded-field border px-2.5 py-0.5 text-note focus-within:border-ink focus-within:ring-1 focus-within:ring-ink ${wrapperStyle(custom, off, notSet, invalid)} ${selected ? 'not-focus-within:ring-2 not-focus-within:ring-ink not-focus-within:ring-offset-2' : ''}`}
+      className={`flex h-full min-h-[36px] w-full items-center justify-center gap-1 px-1 text-note focus-within:ring-2 focus-within:ring-inset focus-within:ring-ink ${wrapperStyle(off, invalid)} ${selected ? 'not-focus-within:ring-2 not-focus-within:ring-inset not-focus-within:ring-ink' : ''}`}
     >
-      {setting === 'price' && !notSet && <span aria-hidden className="mr-auto text-gray-600">£</span>}
+      {setting === 'price' && !notSet && <span aria-hidden className="text-gray-600">£</span>}
       <input
         aria-label={label}
         aria-invalid={invalid}
@@ -447,9 +465,9 @@ const CellInput = ({ setting, value, custom, off, selected, invalid, label, onSe
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur() }
         }}
-        className={`h-[22px] min-w-0 flex-1 bg-transparent text-note leading-[22px] tabular-nums outline-none focus-visible:outline-none ${notSet ? 'text-center' : 'text-right'} ${off ? 'placeholder:text-gray-600' : 'placeholder:text-[#a84a00]'}`}
+        className={`h-[22px] min-w-[2ch] max-w-full bg-transparent text-center text-note leading-[22px] tabular-nums outline-none [field-sizing:content] focus-visible:outline-none ${notSet ? 'w-full' : ''} ${off ? 'placeholder:text-gray-600' : 'placeholder:text-gray-600'}`}
       />
-      {setting === 'capacity' && !notSet && <span aria-hidden className="ml-1 text-gray-600">%</span>}
+      {setting === 'capacity' && !notSet && <span aria-hidden className="text-gray-600">%</span>}
     </div>
   )
 }

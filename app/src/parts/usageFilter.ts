@@ -5,6 +5,9 @@ export type UsageLevel = 'any' | 'zero' | 'low' | 'medium' | 'high'
 
 export type MapFilter = {
   kind: 'all' | PatternKind
+  /** First and last day shown, as day indexes from 5 April. */
+  fromDay: number
+  toDay: number
   fromHour: number
   toHour: number
   level: UsageLevel
@@ -12,7 +15,7 @@ export type MapFilter = {
   layer: 'all' | SlotSource
 }
 
-export const NO_FILTER: MapFilter = { kind: 'all', fromHour: 0, toHour: 23, level: 'any', layer: 'all' }
+export const NO_FILTER: MapFilter = { kind: 'all', fromDay: 0, toDay: DAY_COUNT - 1, fromHour: 0, toHour: 23, level: 'any', layer: 'all' }
 
 export const LEVELS: { id: UsageLevel; label: string }[] = [
   { id: 'any', label: 'Any' },
@@ -42,13 +45,15 @@ export const LAYERS: { id: MapFilter['layer']; label: string }[] = [
 export const matchesLayer = (layer: MapFilter['layer'], source: SlotSource) => layer === 'all' || layer === source
 
 export const visibleDays = (filter: MapFilter) =>
-  Array.from({ length: DAY_COUNT }, (_, day) => day).filter((day) => filter.kind === 'all' || dayKind(day) === filter.kind)
+  Array.from({ length: DAY_COUNT }, (_, day) => day)
+    .filter((day) => day >= filter.fromDay && day <= filter.toDay)
+    .filter((day) => filter.kind === 'all' || dayKind(day) === filter.kind)
 
 export const visibleHours = (filter: MapFilter) =>
   Array.from({ length: filter.toHour - filter.fromHour + 1 }, (_, i) => filter.fromHour + i)
 
 export const isFiltered = (filter: MapFilter) =>
-  filter.kind !== 'all' || filter.fromHour !== 0 || filter.toHour !== 23 || filter.level !== 'any' || filter.layer !== 'all'
+  filter.kind !== 'all' || filter.fromDay !== 0 || filter.toDay !== DAY_COUNT - 1 || filter.fromHour !== 0 || filter.toHour !== 23 || filter.level !== 'any' || filter.layer !== 'all'
 
 /** The hours the map shows by default: 07:00–21:00, widened only if some hour outside it holds a value above 0%. */
 export const DEFAULT_HOURS: [number, number] = [7, 21]

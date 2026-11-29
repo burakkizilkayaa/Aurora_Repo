@@ -3,7 +3,7 @@ import {
   resetOverride, resolveSetting, setAvailability, setOverride, validateSetting,
   type ServiceId, type ServicesState, type Setting,
 } from '../model/services'
-import { Badge, Button, Tag } from '../ui'
+import { Badge, Button } from '../ui'
 import { ServiceCard, serviceCardId } from './ServiceCard'
 import { formatPrice, monthList, raisePrices, range, type Selection } from './serviceUtils'
 
@@ -193,19 +193,9 @@ export const ServiceConfig = ({ state, setState }: ServiceConfigProps) => {
   return (
     <section aria-label="Service configuration 2027" className="space-y-4">
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="flex flex-wrap items-center gap-2" aria-label="Legend">
-          <Tag label="Custom value" swatch="#ffcc00" />
-          <Tag label="Default value" swatch="#ffffff" />
-          <Tag label="Not set" swatch="#c75a00" dashed />
-          <Tag label="Kept while off" swatch="#9d9d9d" dashed />
-        </div>
-        <div className="ml-auto flex items-center gap-4">
-          <p className="text-right text-note text-gray-600">
-            Drag across Capacity or Price fields, or click their label for all 12 months, to set several months at once.
-          </p>
-        </div>
-      </div>
+      <p className="text-note text-gray-600">
+        Drag across Capacity or Price fields, or click their label for all 12 months, to set several months at once.
+      </p>
 
       {(Object.keys(state) as ServiceId[]).map((id) => (
         <ServiceCard

@@ -1,19 +1,37 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
-  DAY_COUNT, applyRangeEdit, dayDate, dayKind, daysOfKind, effectiveSlot, formatSlot,
+  DAY_COUNT, FIRST_DAY, applyRangeEdit, dayDate, dayKind, daysOfKind, effectiveSlot, formatSlot,
   setException, setPatternValue, slotOf, type PatternKind, type SlotSource, type UsageState,
 } from '../model/usage'
 import { Button, Card, ChevronIcon, Tag } from '../ui'
 import { parsePastedValues } from './usagePaste'
 import { checkValueText } from './usageValues'
 import { describeLayers, slotLayers } from './usageLayers'
-import { LAYERS, LEVELS, NO_FILTER, autoHourRange, isFiltered, matchesLayer, matchesLevel, visibleDays, visibleHours, type MapFilter, type UsageLevel } from './usageFilter'
+import { DEFAULT_HOURS, LAYERS, LEVELS, NO_FILTER, autoHourRange, isFiltered, matchesLayer, matchesLevel, visibleDays, visibleHours, type MapFilter, type UsageLevel } from './usageFilter'
 import type { UsageStore } from './useUsageStore'
 
 type Scope = 'selection' | 'pattern'
 type Entry = { label: string; prev: UsageState }
 
 const KINDS: PatternKind[] = ['weekday', 'weekend', 'holiday']
+const isoDay = (d: number) => dayDate(d).toISOString().slice(0, 10)
+
+/** A native date field limited to the fortnight; it reports a day index and ignores empty or out-of-range input. */
+const DateInput = ({ label, day, onChange }: { label: string; day: number; onChange: (day: number) => void }) => (
+  <input
+    type="date"
+    aria-label={label}
+    value={isoDay(day)}
+    min={isoDay(0)}
+    max={isoDay(DAY_COUNT - 1)}
+    onChange={(e) => {
+      const d = Math.round((Date.parse(`${e.target.value}T00:00:00Z`) - FIRST_DAY) / 86400000)
+      if (Number.isInteger(d) && d >= 0 && d < DAY_COUNT) onChange(d)
+    }}
+    className="h-[32px] rounded-field border border-gray-300 bg-white px-2 text-note text-ink"
+  />
+)
+
 const dayName = (d: number) => dayDate(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
 /** "5–8, 12–16": the dates of a pattern's days, with consecutive dates joined. */
@@ -42,11 +60,28 @@ const cellStyle = (source: SlotSource, value: number, preview: boolean, striped:
   return `${fill} ${preview ? 'font-semibold' : 'font-medium'}`
 }
 
-const SOURCE_BAR: Record<SlotSource, string> = {
-  pattern: 'bg-gray-600',
-  range: 'bg-teal',
-  exception: 'bg-orange-strong',
+/** Chart bars use the table's colours: the fill is the usage band, yellow is a value the manager changed (range edit or exception). */
+const barStyle = (source: SlotSource, value: number) => {
+  if (source !== 'pattern') return 'border border-ink bg-brand-tint'
+  const band = bandOf(value)
+  return band === 'high' ? 'bg-teal' : band === 'medium' ? 'border border-gray-300 bg-heat-mid' : 'border border-gray-300 bg-heat-low'
 }
+
+/** One colour per day when a pattern's days are drawn side by side. Distinct hues, none of them the table's teal or yellow. */
+const CHART_ID = 'usage-chart'
+
+/** The chart opens on the working hours, like the table; the user can widen it with the Hours fields. */
+const CHART_DEFAULT = { level: 'any' as UsageLevel, layer: 'all' as MapFilter['layer'], from: DEFAULT_HOURS[0], to: DEFAULT_HOURS[1] }
+
+const DAY_COLOURS = ['#0072b2', '#e08a00', '#009e73', '#d55e00', '#7a5195', '#56b4e9', '#cc79a7', '#8c564b', '#4d4d4d']
+
+/** Swatches on the chart's filter chips, so they double as its legend. */
+const LEVEL_SWATCH: Partial<Record<UsageLevel, string>> = { zero: '#ffffff', low: '#e1f0f0', medium: '#9ccdcf', high: '#288184' }
+const LAYER_SWATCH: Partial<Record<MapFilter['layer'], string>> = { pattern: '#288184', range: '#ffcc00', exception: '#ffcc00' }
+
+const Swatch = ({ colour }: { colour: string }) => (
+  <span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-[3px] align-baseline outline outline-1 -outline-offset-1 outline-gray-400" style={{ background: colour }} />
+)
 
 export const UsageEditor = ({ store }: { store: UsageStore }) => {
   const filterPanelId = useId()
@@ -63,6 +98,12 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
   /** True while the first selected cell shows a text box: it mirrors the value box of the Edit panel. */
   const [editing, setEditing] = useState(false)
   const [filter, setFilter] = useState<MapFilter>(NO_FILTER)
+  /** True after a press outside the selection: nothing is highlighted and the edit panel waits for a new selection. */
+  /** Days switched off in the chart's legend. A view choice only; the data and the selection are untouched. */
+  const [hiddenDays, setHiddenDays] = useState<number[]>([])
+  const [cleared, setCleared] = useState(false)
+  const hoursBeforePattern = useRef<[number, number]>([9, 15])
+  const [chartFilter, setChartFilter] = useState(CHART_DEFAULT)
   /** null = the default view (07:00–21:00, widened if a value above 0% sits outside it). */
   const [hourRange, setHourRange] = useState<[number, number] | null>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
@@ -102,6 +143,35 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
     return values[h - from] ?? null
   }
 
+  /** Pattern scope over all 24 hours: whole rows are selected, so the row outline replaces per-cell highlights. */
+  const allDay = from === 0 && to === 23
+  const wholeRows = scope === 'pattern' && allDay
+  /** One day selected for all 24 hours (a click on its name): the same single outline, around just that row. */
+  const wholeDay = scope === 'selection' && allDay
+  /** With a pattern selected the chart puts every day of it side by side in each hour, one colour per day. */
+  const patternView = scope === 'pattern'
+  const patternDays = daysOfKind(kind)
+  const shownPatternDays = patternDays.filter((d) => !hiddenDays.includes(d))
+  const chartHours = Array.from({ length: chartFilter.to - chartFilter.from + 1 }, (_, i) => chartFilter.from + i)
+  /** Reference lines: every value that a bar in view has. A label is kept only when it sits at least 12px above the one below. */
+  const axisTicks = (() => {
+    const values = new Set<number>([0])
+    chartHours.forEach((h) => {
+      if (patternView) shownPatternDays.forEach((d) => values.add(effectiveSlot(usage, slotOf(d, h)).value))
+      else values.add(effectiveSlot(usage, slotOf(day, h)).value)
+    })
+    let last = -100
+    return [...values].sort((a, b) => a - b).map((value) => {
+      const label = (value - last) * 1.2 >= 12
+      if (label) last = value
+      return { value, label }
+    })
+  })()
+  const chartMatches = chartHours.filter((h) => {
+    const c = effectiveSlot(usage, slotOf(day, h))
+    return matchesLevel(chartFilter.level, c.value) && matchesLayer(chartFilter.layer, c.source)
+  }).length
+  const chartDimming = chartFilter.level !== 'any' || chartFilter.layer !== 'all'
   const activeFilters = [filter.kind !== 'all', hourRange !== null, filter.level !== 'any', filter.layer !== 'all'].filter(Boolean).length
   const shownDays = visibleDays(filter)
   const [autoFrom, autoTo] = autoHourRange((d, h) => Math.max(effectiveSlot(usage, slotOf(d, h)).value, previewFor(d, h) ?? 0))
@@ -169,26 +239,61 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const pickHour = (h: number, shift: boolean) => setHours(shift ? [hours[0], h] : [h, h])
+  /** The chart sits below the table: after a pattern or a day is selected, scroll just far enough to bring it into view. */
+  const showChart = () => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    requestAnimationFrame(() => document.getElementById(CHART_ID)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' }))
+  }
+
+  const pickHour = (h: number, shift: boolean) => { setCleared(false); setHours(shift ? [hours[0], h] : [h, h]) }
   /** Clicking a day name selects all 24 hours of that day, like clicking a row label in Part 1 selects all 12 months. */
   const pickDay = (d: number) => {
+    if (!allDay) hoursBeforePattern.current = hours
+    setCleared(false)
     setDay(d)
     setHours([0, 23])
     setInput('')
+    showChart()
   }
 
   /** Clicking a pattern card selects that pattern: the day moves to its first day and the edit scope becomes "every day of this pattern". */
+  /** Unselects the pattern or the whole-day selection and goes back to the hours that were selected before it. */
+  const unselectPattern = () => {
+    setScope('selection')
+    setHours(hoursBeforePattern.current)
+    setInput('')
+  }
+
+  // A press anywhere outside the pattern cards, the selected rows and the edit panel unselects a pattern or a whole day.
+  useEffect(() => {
+    if (cleared && scope !== 'pattern' && !wholeDay) return
+    const away = (e: MouseEvent) => {
+      if (!(e.target instanceof Element) || e.target.closest('[data-keep-selection]')) return
+      if (scope === 'pattern' || wholeDay) unselectPattern()
+      // Pressing a cell, an hour or a bar is a new selection, not a way out.
+      if (!e.target.closest('[data-pick-area]')) { setCleared(true); setInput(''); setEditing(false) }
+    }
+    document.addEventListener('mousedown', away)
+    return () => document.removeEventListener('mousedown', away)
+  })
+
   const pickKind = (k: PatternKind) => {
+    if (scope === 'pattern' && k === kind) return unselectPattern()
     const first = daysOfKind(k)[0]
     if (first === undefined) return
+    if (scope !== 'pattern') hoursBeforePattern.current = hours
+    setCleared(false)
     setDay(first)
+    setHours([0, 23])
     setScope('pattern')
     setInput('')
     setReplaceOk(false)
+    showChart()
   }
 
   const pickCell = (d: number, h: number, shift: boolean) => {
     if (suppressClick.current) return
+    setCleared(false)
     if (d !== day) { setDay(d); setHours([h, h]) } else pickHour(h, shift)
     setInput('')
   }
@@ -200,6 +305,7 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
     if (!g || d !== g.day || (h === g.start && !g.moved)) return
     if (!g.moved) window.getSelection()?.removeAllRanges()
     g.moved = true
+    setCleared(false)
     setDay(d)
     setHours([g.start, h])
     setInput('')
@@ -221,6 +327,7 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
   const applyPasted = () => {
     const result = parsePastedValues(pasteText, from)
     if (!result.ok) return setPasteError(result.error)
+    setCleared(false)
     setHours([result.firstHour, result.firstHour + result.values.length - 1])
     setInput(result.values.join(', '))
     setReplaceOk(false)
@@ -232,7 +339,7 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
   return (
     <div className="space-y-4">
       <Card dense title="Daily patterns and assigned days">
-        <div className="grid gap-3 md:grid-cols-3" aria-label="Daily patterns">
+        <div data-keep-selection className="grid gap-3 md:grid-cols-3" aria-label="Daily patterns">
           {KINDS.map((k) => {
             const st = kindStats(k)
             const parts = [st.exception > 0 && `${st.exception} ${st.exception === 1 ? 'exception' : 'exceptions'}`, st.range > 0 && `${st.range} range-edited ${st.range === 1 ? 'hour' : 'hours'}`].filter(Boolean)
@@ -243,7 +350,7 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
                 aria-pressed={k === kind && scope === 'pattern'}
                 title={`Select the ${k} pattern: an edit then applies to every ${k} day`}
                 onClick={() => pickKind(k)}
-                className={`cursor-pointer rounded-md border-2 px-3 py-2 text-left ${k === kind ? 'border-brand bg-brand-vanilla' : 'border-line bg-white hover:border-gray-400'}`}
+                className={`cursor-pointer rounded-md border-2 px-3 py-2 text-left ${k === kind && scope === 'pattern' ? 'border-brand bg-brand-vanilla' : 'border-line bg-white hover:border-gray-400'}`}
               >
                 <span className="flex items-center justify-between gap-3">
                   <span className="block">
@@ -266,19 +373,18 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
         title="5–18 April 2027 (UTC), hourly"
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <div role="group" aria-label="Colour legend" className="flex flex-wrap items-center gap-2">
-              <Tag label="0%" swatch="#ffffff" />
-              <Tag label="1–29%" swatch="#e1f0f0" />
-              <Tag label="30–59%" swatch="#9ccdcf" />
-              <Tag label="60–100%" swatch="#288184" />
-              <Tag label="Custom value" swatch="#ffcc00" />
+            <div role="group" aria-label="Date range" className="flex items-center gap-1.5">
+              <span className="font-heading text-note font-semibold">Dates</span>
+              <DateInput label="From date" day={filter.fromDay} onChange={(d) => setFilter({ ...filter, fromDay: d, toDay: Math.max(d, filter.toDay) })} />
+              <span aria-hidden>–</span>
+              <DateInput label="To date" day={filter.toDay} onChange={(d) => setFilter({ ...filter, toDay: d, fromDay: Math.min(d, filter.fromDay) })} />
             </div>
             <button
               type="button"
               aria-expanded={filtersOpen}
               aria-controls={filterPanelId}
               onClick={() => setFiltersOpen((open) => !open)}
-              className="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-btn border border-gray-300 bg-white px-4 text-ui font-semibold text-ink hover:bg-gray-100"
+              className="inline-flex h-[32px] cursor-pointer items-center gap-2 rounded-btn border border-gray-300 bg-white px-3 text-note font-semibold text-ink hover:bg-gray-100"
             >
               Filters{activeFilters > 0 ? ` (${activeFilters})` : ''}
               <ChevronIcon className={`size-3.5 transition-transform duration-200 motion-reduce:transition-none ${filtersOpen ? 'rotate-180' : ''}`} />
@@ -341,9 +447,17 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
               <button type="button" onClick={() => setHourRange([0, 23])} className="cursor-pointer border-0 bg-transparent p-0 text-note font-semibold text-ink underline underline-offset-2">Show all 24 hours</button>
             </p>
           )}
+          <ul aria-label="Colour legend" className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-note text-gray-600">
+            {([['0%', '#ffffff'], ['1–29%', '#e1f0f0'], ['30–59%', '#9ccdcf'], ['60–100%', '#288184'], ['Custom value', '#ffcc00']] as const).map(([label, colour]) => (
+              <li key={label} className="flex items-center gap-1.5">
+                <Swatch colour={colour} />
+                {label}
+              </li>
+            ))}
+          </ul>
         </div>
         {shownDays.length === 0 || shownHours.length === 0 ? null : (
-        <div className="overflow-x-auto rounded-field border border-gray-300">
+        <div data-pick-area className="overflow-x-auto rounded-field border border-gray-300">
           <table
             className={`table-fixed border-collapse text-center ${drag.current?.moved ? 'select-none' : ''}`}
             style={{ minWidth: DAY_COLUMN + KIND_COLUMN + shownHours.length * CELL_MIN, width: 'calc(100% + 2px)', margin: -1 }}
@@ -369,7 +483,7 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
                       onFocus={() => setHoverHour(h)}
                       onBlur={() => setHoverHour(null)}
                       onClick={(e) => { pickHour(h, e.shiftKey); setInput('') }}
-                      className={`block w-full cursor-pointer border-0 py-1 font-heading text-caption font-semibold ${hoverHour === h ? 'bg-brand text-ink' : `bg-transparent ${h >= from && h <= to ? 'text-ink' : 'text-gray-600'}`}`}
+                      className={`block w-full cursor-pointer border-0 py-1 font-heading text-caption font-semibold ${hoverHour === h ? 'bg-brand text-ink' : `bg-transparent ${!cleared && h >= from && h <= to ? 'text-ink' : 'text-gray-600'}`}`}
                     >
                       {String(h).padStart(2, '0')}
                     </button>
@@ -385,9 +499,12 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
                   highlightHour={hoverHour}
                   d={d}
                   hours={shownHours}
-                  active={d === day}
-                  sel={d === day ? [from, to] : null}
-                  scopeHours={scope === 'pattern' && dayKind(d) === kind ? [from, to] : null}
+                  active={d === day && !wholeRows && !wholeDay && !cleared}
+                  sel={d === day && !wholeRows && !wholeDay && !cleared ? [from, to] : null}
+                  rowOutline={(wholeRows && dayKind(d) === kind) || (wholeDay && d === day)}
+                  blockStart={wholeDay || shownDays[index - 1] === undefined || dayKind(shownDays[index - 1] ?? d) !== kind}
+                  blockEnd={wholeDay || shownDays[index + 1] === undefined || dayKind(shownDays[index + 1] ?? d) !== kind}
+                  scopeHours={scope === 'pattern' && !wholeRows && dayKind(d) === kind ? [from, to] : null}
                   kind={dayKind(d)}
                   usage={usage}
                   level={filter.level}
@@ -413,7 +530,17 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
         </div>
         )}
 
-        <section aria-live="polite" aria-label="Edit selection" className="mt-3 space-y-2 rounded-field border border-gray-300 bg-gray-100 p-3">
+        <section data-keep-selection aria-live="polite" aria-label="Edit selection" className="mt-3 space-y-2 rounded-field border border-gray-300 bg-gray-100 p-3">
+          {cleared ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <p className="text-ui text-gray-600">Nothing selected. Click a cell, a day name, an hour or a pattern to edit.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" size="sm" onClick={undo} disabled={history.length === 0}>Undo (⌘Z)</Button>
+                <Button variant="white" size="sm" onClick={() => { void reset(); setHistory([]); setInput('') }}>Reset profile</Button>
+              </div>
+            </div>
+          ) : (
+          <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ui">
               <legend className="sr-only">Apply to</legend>
@@ -515,50 +642,140 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
               {history.length > 2 && <li className="text-gray-600">and {history.length - 2} earlier {history.length - 2 === 1 ? 'change' : 'changes'}.</li>}
             </ol>
           )}
+          </>
+          )}
         </section>
       </Card>
 
       <Card
         dense
-        title={`${dayName(day)} · ${kind[0]?.toUpperCase()}${kind.slice(1)} pattern`}
-        action={
-          <div className="flex flex-wrap gap-2" aria-label="Legend">
-            <Tag label="Pattern" swatch="#6d6d6c" />
-            <Tag label="Range edit" swatch="#288184" />
-            <Tag label="Exception" swatch="#c75a00" />
-            <Tag label="Preview" swatch="#1d1d1d" dashed />
-          </div>
-        }
+        id={CHART_ID}
+        title={patternView ? `${kind[0]?.toUpperCase()}${kind.slice(1)} pattern · ${daysOfKind(kind).length} days (${datesOf(kind)} Apr)` : `${dayName(day)} · ${kind[0]?.toUpperCase()}${kind.slice(1)} day`}
       >
-        <div className="overflow-x-auto pb-2">
-        <div className="grid min-w-[720px] gap-1" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
-          {Array.from({ length: 24 }, (_, h) => {
-            const slot = slotOf(day, h)
-            const cur = effectiveSlot(usage, slot)
-            const inSel = h >= from && h <= to
-            const pv = inSel && ready && scope === 'selection' ? values[h - from] : undefined
-            return (
-              <button
-                key={h}
-                type="button"
-                onClick={(e) => pickHour(h, e.shiftKey)}
-                aria-pressed={inSel}
-                aria-label={`${hh(h)} ${cur.value}% (${cur.source})`}
-                className={`flex h-24 flex-col justify-end rounded-sm border text-[11px] transition-colors duration-150 ${inSel ? 'border-ink bg-brand-tint' : 'border-line bg-gray-100'}`}
-              >
-                <span className="relative flex flex-1 items-end">
-                  <span className={`w-full ${SOURCE_BAR[cur.source]}`} style={{ height: `${cur.value}%` }} />
-                  {pv !== undefined && <span className="absolute bottom-0 w-full border-2 border-dashed border-ink" style={{ height: `${pv}%` }} />}
-                </span>
-                <span className="font-semibold">{cur.value}</span>
-                <span className="text-gray-600">{h}</span>
-              </button>
-            )
-          })}
+        <div data-keep-selection role="group" aria-label="Filter the chart" className="mb-2 grid gap-x-8 gap-y-2 xl:grid-cols-[auto_auto_1fr]">
+          <div role="group" aria-label="Chart usage level" className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 font-heading text-note font-semibold">Usage</span>
+            {LEVELS.map((l) => (
+              <FilterChip key={l.id} active={chartFilter.level === l.id} onClick={() => setChartFilter({ ...chartFilter, level: l.id })}>
+                {LEVEL_SWATCH[l.id] && <Swatch colour={LEVEL_SWATCH[l.id] ?? '#fff'} />}
+                {l.label}
+              </FilterChip>
+            ))}
+          </div>
+          <div role="group" aria-label="Chart value source" className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 font-heading text-note font-semibold">Source</span>
+            {LAYERS.map((l) => (
+              <FilterChip key={l.id} active={chartFilter.layer === l.id} onClick={() => setChartFilter({ ...chartFilter, layer: l.id })}>
+                {LAYER_SWATCH[l.id] && <Swatch colour={LAYER_SWATCH[l.id] ?? '#fff'} />}
+                {l.label}
+              </FilterChip>
+            ))}
+          </div>
+          <div role="group" aria-label="Chart hour range" className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 font-heading text-note font-semibold">Hours</span>
+            <HourSelect label="Chart from hour" value={chartFilter.from} onChange={(h) => setChartFilter({ ...chartFilter, from: h, to: Math.max(h, chartFilter.to) })} />
+            <span aria-hidden className="text-note text-gray-600">to</span>
+            <HourSelect label="Chart to hour" value={chartFilter.to} onChange={(h) => setChartFilter({ ...chartFilter, to: h, from: Math.min(h, chartFilter.from) })} />
+            {(chartFilter.level !== 'any' || chartFilter.layer !== 'all' || chartFilter.from !== CHART_DEFAULT.from || chartFilter.to !== CHART_DEFAULT.to) && (
+              <button type="button" onClick={() => setChartFilter(CHART_DEFAULT)} className="ml-auto cursor-pointer border-0 bg-transparent p-0 text-note font-semibold text-ink underline underline-offset-2">Clear filters</button>
+            )}
+          </div>
+        </div>
+        {chartDimming && (
+          <p aria-live="polite" className="mb-1 text-note text-gray-600">
+            {chartMatches === 0
+              ? `No hour on ${dayName(day)} matches. Pick another day, or change the filter.`
+              : `${chartMatches} of ${chartHours.length} hours on ${dayName(day)} match; the others are dimmed.`}
+          </p>
+        )}
+        {patternView && (
+          <ul data-keep-selection aria-label="Days of this pattern" className="m-0 mb-1 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-note text-ink">
+            {patternDays.map((d, i) => {
+              const colour = DAY_COLOURS[i % DAY_COLOURS.length]
+              const on = !hiddenDays.includes(d)
+              return (
+                <li key={d}>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      className="app-checkbox"
+                      checked={on}
+                      onChange={() => setHiddenDays(on ? [...hiddenDays, d] : hiddenDays.filter((x) => x !== d))}
+                      style={{ width: 16, height: 16, borderRadius: 4, borderColor: colour, backgroundColor: on ? colour : '#fff', backgroundSize: 11 }}
+                    />
+                    <span className={on ? '' : 'text-gray-600'}>{dayName(d)}</span>
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <div className="flex">
+          <div aria-hidden className="relative mt-4 h-[120px] w-8 shrink-0 text-note tabular-nums text-gray-600">
+            {axisTicks.filter((t) => t.label).map((t) => (
+              <span key={t.value} className="absolute right-1.5 translate-y-1/2 leading-none" style={{ bottom: `${t.value}%` }}>{t.value}</span>
+            ))}
+          </div>
+        <div data-pick-area className="min-w-0 flex-1 overflow-x-auto pb-1">
+          <div className="relative" style={{ minWidth: chartHours.length * 30 }}>
+            <div aria-hidden className="pointer-events-none absolute inset-x-0 top-4 z-10 h-[120px]">
+              {axisTicks.filter((t) => t.value > 0).map((t) => (
+                <span key={t.value} className="absolute inset-x-0 border-t border-dashed border-gray-400/60" style={{ bottom: `${t.value}%` }} />
+              ))}
+            </div>
+          <div className="grid" style={{ gridTemplateColumns: `repeat(${chartHours.length}, minmax(0, 1fr))` }}>
+            {chartHours.map((h) => {
+              const cur = patternView ? { value: usage.patterns[kind][h] ?? 0, source: 'pattern' as const } : effectiveSlot(usage, slotOf(day, h))
+              const inSel = !cleared && h >= from && h <= to
+              const pv = inSel && ready ? values[h - from] : undefined
+              const dimmed = !patternView && (!matchesLevel(chartFilter.level, cur.value) || !matchesLayer(chartFilter.layer, cur.source))
+              return (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={(e) => pickHour(h, e.shiftKey)}
+                  aria-pressed={inSel}
+                  aria-label={`${hh(h)} ${cur.value}% (${cur.source})`}
+                  className={`flex cursor-pointer flex-col border-0 px-0 pb-1 pt-0 text-note transition-colors duration-150 ${inSel && !(patternView && allDay) ? 'bg-gray-100' : 'bg-transparent hover:bg-gray-50'}`}
+                >
+                  <span className={`relative mt-4 block h-[120px] w-full border-b border-gray-400 ${dimmed ? 'opacity-25' : ''}`}>
+                    {patternView ? (
+                      <span className="absolute inset-x-[8%] bottom-0 top-0 flex items-end gap-px">
+                        {patternDays.map((d, i) => {
+                          if (hiddenDays.includes(d)) return null
+                          const c = effectiveSlot(usage, slotOf(d, h))
+                          const off = !matchesLevel(chartFilter.level, c.value) || !matchesLayer(chartFilter.layer, c.source)
+                          return (
+                            <span
+                              key={d}
+                              title={`${dayName(d)} ${hh(h)} · ${c.value}%${c.source !== 'pattern' ? ` (${c.source})` : ''}`}
+                              className={`block min-w-0 flex-1 rounded-t-[2px] ${off ? 'opacity-20' : ''}`}
+                              style={{ height: `${c.value}%`, background: DAY_COLOURS[i % DAY_COLOURS.length] }}
+                            />
+                          )
+                        })}
+                      </span>
+                    ) : (
+                      <span className={`absolute inset-x-[22%] bottom-0 block rounded-t-[3px] ${barStyle(cur.source, cur.value)}`} style={{ height: `${cur.value}%` }} />
+                    )}
+                    {pv !== undefined && <span className={`absolute bottom-0 block rounded-t-[3px] border-2 border-dashed border-ink ${patternView ? 'inset-x-[8%]' : 'inset-x-[22%]'}`} style={{ height: `${pv}%` }} />}
+                    {pv !== undefined && (
+                      <span className="absolute inset-x-0 z-20 text-center font-semibold tabular-nums" style={{ bottom: `calc(${Math.max(cur.value, pv)}% + 3px)` }}>{pv}</span>
+                    )}
+                  </span>
+                  <span className={`mt-1 text-center ${inSel && !(patternView && allDay) ? 'font-semibold text-ink' : 'text-gray-600'}`}>{String(h).padStart(2, '0')}</span>
+                </button>
+              )
+            })}
+          </div>
+          </div>
         </div>
         </div>
-        <p className="mt-1 text-note text-gray-600">Bars are separate hourly values, not a continuous curve.</p>
+        <p className="mt-1 text-note text-gray-600">
+          Bars are separate hourly values, not a continuous curve; dashed lines mark the values on the left axis. A dashed outline is the preview of the value you typed.{patternView && <> Each hour shows every {kind} day side by side.</>}
+        </p>
       </Card>
+
     
     </div>
   )
@@ -570,6 +787,11 @@ type RowProps = {
   sel: [number, number] | null
   /** Hours that an "every day of this pattern" edit would change on this row. */
   scopeHours: [number, number] | null
+  /** The whole row is part of the selection: draw one bold line around it instead of marking cells. */
+  rowOutline: boolean
+  /** First and last row of a run of neighbouring rows in the selection: the outline wraps the run as one block. */
+  blockStart: boolean
+  blockEnd: boolean
   kind: PatternKind
   usage: UsageState
   hours: number[]
@@ -597,11 +819,13 @@ type RowProps = {
 }
 
 /** One day as a table row: day name, pattern, then one cell per hour. */
-const FortnightRow = ({ d, hours, level, layer, previewFor, striped, highlightHour, active, sel, scopeHours, kind, usage, onPick, onPickDay, onDragStart, onDragEnter, onHover, editCell, draft, invalid, onDraft, onStartEdit, onCommit, onCancelEdit, onStopEdit }: RowProps) => {
+const FortnightRow = ({ d, hours, level, layer, previewFor, striped, highlightHour, active, sel, scopeHours, rowOutline, blockStart, blockEnd, kind, usage, onPick, onPickDay, onDragStart, onDragEnter, onHover, editCell, draft, invalid, onDraft, onStartEdit, onCommit, onCancelEdit, onStopEdit }: RowProps) => {
   const labelFill = striped ? 'bg-gray-100' : 'bg-white'
+  const edgeY = `${blockStart ? 'border-t-2' : ''} ${blockEnd ? 'border-b-2' : ''}`
   return (
-    <tr>
-      <th scope="row" className={`border border-gray-300 p-0 text-left ${labelFill}`}>
+    <tr data-keep-selection={rowOutline ? '' : undefined}>
+      <th scope="row" className={`relative border border-gray-300 p-0 text-left ${labelFill}`}>
+        {rowOutline && <span aria-hidden className={`pointer-events-none absolute inset-0 z-20 border-l-2 border-gray-600/70 ${edgeY}`} />}
         <button
           type="button"
           onClick={() => onPickDay(d)}
@@ -621,6 +845,7 @@ const FortnightRow = ({ d, hours, level, layer, previewFor, striped, highlightHo
         const inScope = (scopeHours !== null && h >= scopeHours[0] && h <= scopeHours[1]) || (pv !== null && !inSel)
         return (
           <td key={h} className="relative border border-gray-300 p-0">
+            {rowOutline && <span aria-hidden className={`pointer-events-none absolute inset-0 z-20 border-gray-600/70 ${edgeY} ${h === hours[hours.length - 1] ? 'border-r-2' : ''}`} />}
             <button
               type="button"
               onClick={(e) => onPick(d, h, e.shiftKey)}
@@ -637,7 +862,7 @@ const FortnightRow = ({ d, hours, level, layer, previewFor, striped, highlightHo
                 onStartEdit(typed)
               }}
               aria-label={`${dayName(d)} ${hh(h)} ${c.value}% ${c.source}${pv !== null ? `, preview ${pv}%` : ''}. Type a value and press Enter to change it.`}
-              className={`relative block h-[28px] w-full border-0 text-note tabular-nums ${cellStyle(c.source, shown, pv !== null, striped)} ${dimmed ? 'opacity-25' : ''} ${inSel ? 'z-10 ring-2 ring-inset ring-ink' : highlightHour === h ? 'z-10 ring-2 ring-inset ring-brand' : inScope ? 'outline outline-2 -outline-offset-2 outline-dashed outline-ink' : ''}`}
+              className={`relative block h-[28px] w-full border-0 text-note tabular-nums ${cellStyle(c.source, shown, pv !== null, striped)} ${dimmed ? 'opacity-25' : ''} ${inSel ? 'z-10 ring-2 ring-inset ring-gray-600/70' : highlightHour === h ? 'z-10 ring-2 ring-inset ring-brand' : inScope ? 'outline outline-2 -outline-offset-2 outline-dashed outline-ink' : ''}`}
             >
               {shown}
               {c.source === 'range' && <span aria-hidden className="absolute inset-x-1.5 bottom-0.5 h-[3px] rounded-pill bg-teal" />}

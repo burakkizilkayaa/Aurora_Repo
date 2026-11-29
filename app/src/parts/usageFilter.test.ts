@@ -9,6 +9,8 @@ describe('map filters', () => {
   })
 
   it('filters by day type using the supplied calendar', () => {
+    expect(visibleDays({ ...NO_FILTER, fromDay: 3, toDay: 5 })).toEqual([3, 4, 5])
+    expect(isFiltered({ ...NO_FILTER, toDay: 9 })).toBe(true)
     expect(visibleDays({ ...NO_FILTER, kind: 'weekday' })).toEqual([0, 1, 2, 3, 7, 8, 9, 10, 11])
     expect(visibleDays({ ...NO_FILTER, kind: 'weekend' })).toEqual([12, 13])
     expect(visibleDays({ ...NO_FILTER, kind: 'holiday' })).toEqual([4, 5, 6])
