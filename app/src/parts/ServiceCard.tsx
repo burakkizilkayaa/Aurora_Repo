@@ -4,7 +4,7 @@ import {
   type ServiceConfig, type ServiceId, type Setting,
 } from '../model/services'
 import { Badge, Button, Card, CheckIcon, ChevronIcon, InfoIcon } from '../ui'
-import { formatPrice, monthList, openMonths, priceSummary, range, settingRuns, type Selection, type SettingRun } from './serviceUtils'
+import { formatPrice, monthList, openMonths, priceSummary, range, settingRuns, type Selection, type SettingRun, type TapMode } from './serviceUtils'
 
 type Row = 'available' | 'trend' | Setting
 
@@ -43,11 +43,13 @@ export type ServiceCardProps = {
   onDragSelect: (id: ServiceId, lane: Setting, from: number, to: number) => void
   /** Called when a drag that covered more than one cell is released. */
   onDragEnd: () => void
+  /** Touch selection mode: what a tap on a field does. */
+  tapMode: TapMode
 }
 
 type CellError = { key: string; message: string }
 
-export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open, onOpen, editor, notice, onResetValues, onToggle, onCommit, onDragSelect, onDragEnd }: ServiceCardProps) => {
+export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open, onOpen, editor, notice, onResetValues, onToggle, onCommit, onDragSelect, onDragEnd, tapMode }: ServiceCardProps) => {
   const bodyId = useId()
   const [anchor, setAnchor] = useState(0)
   const [error, setError] = useState<CellError | null>(null)
@@ -175,7 +177,7 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
           </colgroup>
           <thead>
             <tr>
-              <th scope="col" className="border border-gray-300 bg-gray-100 px-3 py-1 text-left font-heading text-caption font-semibold text-gray-600">
+              <th scope="col" className="sticky left-0 z-10 border border-gray-300 bg-gray-100 px-3 py-1 text-left font-heading text-caption font-semibold text-gray-600">
                 <RowLabel row="available" id={id} />
               </th>
               {MONTHS.map((month, m) => (
@@ -193,7 +195,7 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
           <tbody>
             {(['capacity', 'price'] as Setting[]).map((setting) => (
               <tr key={setting}>
-                <th scope="row" className="border border-gray-300 bg-white px-3 py-1.5 text-left font-normal">
+                <th scope="row" className="sticky left-0 z-10 border border-gray-300 bg-white px-3 py-1.5 text-left font-normal">
                   <RowLabel row={setting} id={id} onSelectAll={() => { setError(null); onSelectRange(id, setting, range(0, 11)) }} />
                 </th>
                 {MONTHS.map((month, m) => {
@@ -212,6 +214,7 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
                         onDragStart={() => { moved.current = false; setDrag({ lane: setting, anchor: m }) }}
                         onDragEnter={() => dragEnter(setting, m)}
                         onCommit={(text) => commit(setting, m, text)}
+                        tapMode={tapMode}
                       />
                     </td>
                   )
@@ -219,7 +222,7 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
               </tr>
             ))}
             <tr>
-              <th scope="row" className="border border-gray-300 bg-gray-100 px-3 py-1.5 text-left font-normal">
+              <th scope="row" className="sticky left-0 z-10 border border-gray-300 bg-gray-100 px-3 py-1.5 text-left font-normal">
                 <RowLabel row="trend" id={id} />
               </th>
               <td colSpan={12} className="border border-gray-300 bg-white px-0 py-1.5">
@@ -421,6 +424,7 @@ type CellInputProps = {
   onCommit: (text: string) => void
   onDragStart: () => void
   onDragEnter: () => void
+  tapMode: TapMode
 }
 
 const wrapperStyle = (off: boolean, invalid: boolean) => {
@@ -428,7 +432,7 @@ const wrapperStyle = (off: boolean, invalid: boolean) => {
   return off ? 'bg-gray-100 text-gray-600' : 'bg-white text-ink hover:bg-gray-50'
 }
 
-const CellInput = ({ setting, value, off, selected, invalid, label, onSelect, onCommit, onDragStart, onDragEnter }: CellInputProps) => {
+const CellInput = ({ setting, value, off, selected, invalid, label, onSelect, onCommit, onDragStart, onDragEnter, tapMode }: CellInputProps) => {
   const [draft, setDraft] = useState<string | null>(null)
   const cancelled = useRef(false)
   const freshFocus = useRef(false)
@@ -437,7 +441,7 @@ const CellInput = ({ setting, value, off, selected, invalid, label, onSelect, on
 
   return (
     <div
-      onMouseDown={(e) => { if (e.button === 0 && !e.shiftKey && !e.metaKey && !e.ctrlKey) onDragStart() }}
+      onMouseDown={(e) => { if (tapMode === 'one' && e.button === 0 && !e.shiftKey && !e.metaKey && !e.ctrlKey) onDragStart() }}
       onMouseEnter={onDragEnter}
       className={`flex h-full min-h-[36px] w-full items-center justify-center gap-1 px-1 text-note focus-within:ring-2 focus-within:ring-inset focus-within:ring-ink ${wrapperStyle(off, invalid)} ${selected ? 'not-focus-within:ring-2 not-focus-within:ring-inset not-focus-within:ring-ink' : ''}`}
     >
@@ -449,6 +453,11 @@ const CellInput = ({ setting, value, off, selected, invalid, label, onSelect, on
         value={shown}
         placeholder="Not set"
         onMouseDown={(e) => {
+          if (tapMode !== 'one') {
+            e.preventDefault()
+            onSelect(tapMode === 'range', tapMode === 'add')
+            return
+          }
           if (e.shiftKey || e.metaKey || e.ctrlKey) {
             e.preventDefault()
             onSelect(e.shiftKey, e.metaKey || e.ctrlKey)

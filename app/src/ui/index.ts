@@ -3,6 +3,7 @@ export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from '.
 export { Card, type CardProps } from './Card'
 export { Container, type ContainerProps } from './Container'
 export { Field, type FieldProps } from './Field'
+export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from './SegmentedControl'
 export { Section, type SectionProps } from './Section'
 export { SiteHeader, type SiteHeaderProps } from './SiteHeader'
 export { Tabs, panelId, tabId, type TabItem, type TabsProps } from './Tabs'

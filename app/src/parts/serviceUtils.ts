@@ -3,6 +3,9 @@ import {
   type ServiceConfig, type ServiceId, type ServicesState, type Setting,
 } from '../model/services'
 
+/** How a tap selects months on a touch screen: one month, add to the selection, or extend a range. */
+export type TapMode = 'one' | 'add' | 'range'
+
 export type Selection = { id: ServiceId; lane: Setting; months: number[] }
 
 export const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)

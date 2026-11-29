@@ -3,7 +3,7 @@ import {
   DAY_COUNT, FIRST_DAY, applyRangeEdit, dayDate, dayKind, daysOfKind, effectiveSlot, formatSlot,
   setException, setPatternValue, slotOf, type PatternKind, type SlotSource, type UsageState,
 } from '../model/usage'
-import { Button, Card, ChevronIcon } from '../ui'
+import { Button, Card, ChevronIcon, SegmentedControl } from '../ui'
 import { parsePastedValues } from './usagePaste'
 import { checkValueText } from './usageValues'
 import { describeLayers, slotLayers } from './usageLayers'
@@ -101,6 +101,8 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
   /** True after a press outside the selection: nothing is highlighted and the edit panel waits for a new selection. */
   /** Days switched off in the chart's legend. A view choice only; the data and the selection are untouched. */
   const [hiddenDays, setHiddenDays] = useState<number[]>([])
+  /** Touch screens have no Shift key: "Range" makes the next tap extend the selected hours. */
+  const [rangeTap, setRangeTap] = useState(false)
   const [cleared, setCleared] = useState(false)
   const hoursBeforePattern = useRef<[number, number]>([9, 15])
   const [chartFilter, setChartFilter] = useState(CHART_DEFAULT)
@@ -245,7 +247,7 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
     requestAnimationFrame(() => document.getElementById(CHART_ID)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' }))
   }
 
-  const pickHour = (h: number, shift: boolean) => { setCleared(false); setHours(shift ? [hours[0], h] : [h, h]) }
+  const pickHour = (h: number, shift: boolean) => { setCleared(false); setHours(shift || rangeTap ? [hours[0], h] : [h, h]) }
   /** Clicking a day name selects all 24 hours of that day, like clicking a row label in Part 1 selects all 12 months. */
   const pickDay = (d: number) => {
     if (!allDay) hoursBeforePattern.current = hours
@@ -439,8 +441,13 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
                   const pv = previewFor(hover.d, hover.h)
                   return `${dayName(hover.d)} ${hh(hover.h)} · ${describeLayers(slotLayers(usage, slotOf(hover.d, hover.h)), slotOf(hover.d, hover.h))}${pv !== null ? ` → ${pv}% (preview)` : ''}`
                 })()
-              : <span className="text-note font-normal text-gray-600">Click or drag to select hours, then type a value and press Enter (or double-click a cell). Click a day name for all 24. Orange dot = exception, teal bar = range edit.{scope === 'pattern' ? ' Dashed outline = the other days this edit changes.' : ''}</span>}
+              : <span className="text-note font-normal text-gray-600">
+                  <span className="[@media(pointer:coarse)]:hidden">Click or drag to select hours, then type a value and press Enter (or double-click a cell). Click a day name for all 24.</span>
+                  <span className="hidden [@media(pointer:coarse)]:inline">Tap an hour, then type a value below. Use Range to extend the selection; tap a day name for all 24.</span>
+                  {' '}Orange dot = exception, teal bar = range edit.{scope === 'pattern' ? ' Dashed outline = the other days this edit changes.' : ''}
+                </span>}
           </p>
+          <SegmentedControl label="Tap selects" value={rangeTap ? 'range' : 'one'} onChange={(v) => setRangeTap(v === 'range')} options={[{ id: 'one', label: 'One hour' }, { id: 'range', label: 'Range' }]} />
           {autoHours && (autoFrom > 0 || autoTo < 23) && (
             <p className="text-note text-gray-600">
               Hours outside {hh(autoFrom)}–{hh(autoTo)} are hidden (0% on every day).{' '}
@@ -471,7 +478,7 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
             </colgroup>
             <thead>
               <tr>
-                <th scope="col" className="border border-gray-300 bg-gray-100 px-2 py-1 text-left font-heading text-caption font-semibold text-gray-600">Day</th>
+                <th scope="col" className="sticky left-0 z-10 border border-gray-300 bg-gray-100 px-2 py-1 text-left font-heading text-caption font-semibold text-gray-600">Day</th>
                 <th scope="col" className="border border-gray-300 bg-gray-100 px-2 py-1 text-left font-heading text-caption font-semibold text-gray-600">Pattern</th>
                 {shownHours.map((h) => (
                   <th key={h} scope="col" className="border border-gray-300 bg-gray-100 p-0">
@@ -560,7 +567,7 @@ export const UsageEditor = ({ store }: { store: UsageStore }) => {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && apply()}
               placeholder={count > 1 ? `1 value or ${count}, comma-separated` : 'New value (%)'}
-              className={`w-[230px] rounded-field border bg-white px-3 py-0.5 text-ui leading-[22px] placeholder:text-gray-600 ${error ? 'border-2 border-orange-strong' : 'border-gray-600'}`}
+              className={`w-full rounded-field border bg-white sm:w-[230px] px-3 py-0.5 text-ui leading-[22px] placeholder:text-gray-600 ${error ? 'border-2 border-orange-strong' : 'border-gray-600'}`}
             />
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <Button variant="white" size="sm" aria-expanded={pasteOpen} onClick={() => setPasteOpen((o) => !o)}>Paste…</Button>
@@ -824,7 +831,7 @@ const FortnightRow = ({ d, hours, level, layer, previewFor, striped, highlightHo
   const edgeY = `${blockStart ? 'border-t-2' : ''} ${blockEnd ? 'border-b-2' : ''}`
   return (
     <tr data-keep-selection={rowOutline ? '' : undefined}>
-      <th scope="row" className={`relative border border-gray-300 p-0 text-left ${labelFill}`}>
+      <th scope="row" className={`sticky left-0 z-20 border border-gray-300 p-0 text-left ${labelFill}`}>
         {rowOutline && <span aria-hidden className={`pointer-events-none absolute inset-0 z-20 border-l-2 border-gray-600/70 ${edgeY}`} />}
         <button
           type="button"

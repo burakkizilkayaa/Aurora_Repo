@@ -3,9 +3,9 @@ import {
   resetOverride, resolveSetting, setAvailability, setOverride, validateSetting,
   type ServiceId, type ServicesState, type Setting,
 } from '../model/services'
-import { Badge, Button } from '../ui'
+import { Badge, Button, SegmentedControl } from '../ui'
 import { ServiceCard, serviceCardId } from './ServiceCard'
-import { formatPrice, monthList, raisePrices, range, type Selection } from './serviceUtils'
+import { formatPrice, monthList, raisePrices, range, type Selection, type TapMode } from './serviceUtils'
 
 const LANE_LABEL: Record<Setting, string> = { capacity: 'Capacity', price: 'Price' }
 
@@ -20,6 +20,7 @@ export const ServiceConfig = ({ state, setState }: ServiceConfigProps) => {
   const [openId, setOpenId] = useState<ServiceId>('desk')
   const [selected, setSelected] = useState<Selection | null>(null)
   const [value, setValue] = useState('')
+  const [tapMode, setTapMode] = useState<TapMode>('one')
   const [anchor, setAnchor] = useState<{ id: ServiceId; lane: Setting; month: number } | null>(null)
 
   /** Plain click or focus on a field that is not selected clears the selection; Shift and Ctrl/⌘ build one. */
@@ -194,8 +195,10 @@ export const ServiceConfig = ({ state, setState }: ServiceConfigProps) => {
     <section aria-label="Service configuration 2027" className="space-y-4">
 
       <p className="text-note text-gray-600">
-        Drag across Capacity or Price fields, or click their label for all 12 months, to set several months at once.
+        <span className="[@media(pointer:coarse)]:hidden">Drag across Capacity or Price fields, or click their label for all 12 months, to set several months at once.</span>
+        <span className="hidden [@media(pointer:coarse)]:inline">Tap a field to set one month. Switch to Several or Range to select more months, or tap a row label for all 12.</span>
       </p>
+      <SegmentedControl label="Tap selects" value={tapMode} onChange={setTapMode} options={[{ id: 'one', label: 'One' }, { id: 'add', label: 'Several' }, { id: 'range', label: 'Range' }]} />
 
       {(Object.keys(state) as ServiceId[]).map((id) => (
         <ServiceCard
@@ -225,6 +228,7 @@ export const ServiceConfig = ({ state, setState }: ServiceConfigProps) => {
           onCommit={(sid, setting, months, v) => setState((s) => setOverride(s, sid, setting, months, v))}
           onDragSelect={dragSelect}
           onDragEnd={focusPanel}
+          tapMode={tapMode}
         />
       ))}
 
