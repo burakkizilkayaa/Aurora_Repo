@@ -13,29 +13,47 @@ npm run build    # type-check and production build
 
 Stack: Vite, React, TypeScript, Tailwind CSS.
 
+
+## Sign-in
+
+The app **opens on the main screen**, already signed in as Burak. **Sign out** (top right) leads to the sign-in screen: user name `Burak`, password `123` (the user name ignores case) signs back in. A sign-out is remembered for the browser tab (`sessionStorage`), so reloading after it still shows the sign-in screen, and opening the app in a new tab starts on the main screen again. Nothing in the workspace (including its browser storage) is opened while signed out. **This is a demo gate, not security:** the credentials are in the front-end code (`src/parts/auth.ts`) and can be read in the page source. A real product needs a server, hashed passwords and per-user data.
 ## What is in it
 
 **Part 1, Service configuration** (`src/parts/ServiceConfig.tsx`)
 - Month grid (Jan–Dec 2027) with Available, Capacity and Price rows for Desk bookings and Event space. Visitor access is shown as unchanged in a slim one-line row under the service cards. Each card shows a status badge, an "n of 12 months open" count and a Turn all on/off shortcut (`src/parts/ServiceCard.tsx`).
-- Availability is a row of switches (Shift-click for a range). Capacity and price are editable fields: type to set one month, Esc cancels, invalid values are rejected with a message.
+- Availability is a row of checkboxes, each next to its month name, so the month header and the availability control are one row (Shift-click for a range). Capacity and price are editable fields: type to set one month, Esc cancels, invalid values are rejected with a message.
 - Custom values are highlighted yellow; defaults are plain white; months that are off keep their values in dashed grey fields ("Kept while off").
 - Clicking a capacity/price field only edits that month and clears any earlier selection. Dragging across fields of one row, clicking the Capacity or Price row label (all 12 months), or Shift or Ctrl/⌘ in a field selects a range or several months, focus jumps to an edit panel inside that service card, which sets one value for all of them.
-- "Reset to default" in that panel removes only the selected setting for the selected months.
+- "Reset to default" in that panel removes only the selected setting for the selected months (Task 2). The card then says exactly what happened and what stayed: "Desk bookings capacity: 3 custom values removed. Jun–Aug back to the 100% default. Availability, price and Event space are unchanged.", with Undo.
 - "Reset values (n custom)" in a card header removes every custom capacity and price of that service at once (availability is untouched). It is disabled when nothing is custom, and an "n custom values removed. Undo" line restores them until the next edit.
 - With a Price selection the edit panel has a second mode, "Increase by %", for inflation-style changes. It shows a preview ("Jan £10 → £10.30"), applies the percentage to every selected month including months that are off, rounds to pence, and skips months with no price (never treated as £0). Negative values lower prices; the result cannot go below £0. An "n prices changed by +3%. Undo" line follows.
 - Each service card shows a price summary (min–max, average over open months that have a price) and a "Price trend" step line (a dot per open priced month, yellow fill for custom and white for default, the value labelled only where it changes; the line breaks at closed or unpriced months). Both come only from the entered data: closed or unpriced months are left out and never counted as £0. No revenue or profit figures, because the brief gives no demand or cost data.
 - Event space shows "Needs price" while it is on without a price. Not set is not £0.
 - Part 1 opens on the starting configuration from the brief: Desk bookings on all year at 100% and £10, Event space off all year at 60% with no price, Visitor access on all year. Part 1 is kept in the app (it survives tab changes) and in the browser (it survives a reload). The Task 1 worked example is not preloaded; it is the exercise.
-- **Export Excel / Import Excel / Restore start** in the header cover both parts (see Data).
-- The service cards work like radio buttons: one is open, the others show a one-line summary (status, price range, months open). Opening one collapses the other with a short height animation (none if the system asks for reduced motion). The open card cannot be collapsed to nothing, and the collapsed body is `inert` so it cannot be tabbed into.
-- Each open card ends with a written **Check**: when the service is open and, for capacity and price, each run of months with its value and whether it is a default or a custom value ("100% default Mar–May · 60% custom Jun–Aug · 100% default Sep–Oct"). It says the same as the grid so the supplied setup can be checked line by line; closed months are left out, and an off service says its values are kept. **Task 1 example** in the header loads the brief's Task 1 setup into Part 1 (after a confirmation); `src/parts/tasks.test.ts` checks Task 1, Task 2 and the rules in the brief against the model.
+- Two small icon buttons in the header, **Export Excel** and **Import Excel**, next to the user name, cover both parts (see Data) and are available on both screens. There is no reset or example-loader button; Part 1 can be returned to its starting values with the per-card reset and the Task 1 example can be built by hand or imported.
+- The service cards work like radio buttons: one is open, the others show a one-line summary (status, price range, months open). Opening one collapses the other with a short height animation (none if the system asks for reduced motion). The page also scrolls so the first card sits just under the header, which keeps the collapsed card above the opened one in view. The open card cannot be collapsed to nothing, and the collapsed body is `inert` so it cannot be tabbed into.
+- **The edit panel is one row:** which setting and months ("Desk bookings · Price · Jan–Dec"), for prices a Set value / Increase by % switch, one value box, and on the right the actions Reset to default (n custom), Apply and Done. Errors and the percentage preview appear as one line under the row; there is no separate explanation line (the notice after a reset says what stayed unchanged).
+- A collapsed card also shows a **year at a glance**: twelve small bars, one per month, as tall as that month's price (yellow = custom price, teal = default price, dashed = closed or not priced), with month initials under them. It sits next to "n of 12 months open", so the shape of the year is readable without opening the card.
+- **Fits one screen.** The service cards use a dense vertical rhythm (tighter card padding, 34px fields, shorter price trend, compact Check block), so with Desk bookings open, Event space (collapsed) and Visitor access are in view without scrolling on a 780px-high window (the three cards end at 706px). Only while a selection panel or an undo line is showing does the page grow beyond one screen.
+- Each open card ends with a written **Check**: when the service is open and, for capacity and price, each run of months with its value and whether it is a default or a custom value ("100% default Mar–May · 60% custom Jun–Aug · 100% default Sep–Oct"). It says the same as the grid so the supplied setup can be checked line by line; closed months are left out, and an off service says its values are kept. `src/parts/tasks.test.ts` checks Task 1, Task 2 and the rules in the brief against the model.
 
 **Part 2, Usage profile editor** (`src/parts/UsageEditor.tsx`)
 - Weekday, weekend and holiday patterns with their assigned days, a 14-day hourly overview and a day detail view, all reading the same values.
-- Edit scope is explicit: only the selected slots, or every day of the same pattern at those hours.
+- The hourly map is a real table (`<table>`, with a caption, column and row headers): grey header cells (Day, Pattern, then the hours), a day name and its pattern at the start of each row, and one bordered cell per hour with square corners, like the bordered grid sketch. **Colour codes the usage** in the four bands of the usage filter and the legend in the card header: 0% plain, 1–29% light teal, 30–59% mid teal, 60–100% dark teal (ink on the light bands is 9.7–14.4:1, white on dark teal 4.6:1). **Yellow marks a value the manager changed** (orange dot = exception, teal bar = range edit), a dashed outline is the new value in a preview (in its own band colour), and a dark ring is the selection. Day and pattern cells alternate white and grey. By default it shows 07:00–21:00 and says that the other hours are 0% on every day; it widens by itself as soon as a value above 0% appears outside that range, and the Hours filter (or "All 24 hours") overrides it.
+- One column, like Part 1: pattern cards, then the hourly map with its **Edit** panel docked directly under it (scope, values, preview, Apply, Undo, Reset), then the selected day's hourly bars. Selecting on the map and editing happen in the same card.
+- **Type straight into the table.** Select a cell (or drag across several hours), then type a number and press Enter, or double-click a cell (Enter or F2 on the keyboard). The cell turns into a small text box with a dark outline that mirrors the value box in the Edit panel, so the preview, the layer notes, the 0–100 check and the confirmation for replacing an exception all work exactly as before. Enter applies, Esc cancels, and what is applied follows the scope chosen in the panel (one cell becomes a single-slot exception, several hours one range edit, "every weekday" the pattern).
+- **Clicking a pattern card** (Weekday, Weekend or Holiday) selects that pattern: the selected day moves to its first day and the edit scope becomes "every day of this pattern"; the card is highlighted and the day chart shows that day.
+- Edit scope is explicit and visible. The Edit panel states it in one line ("Every weekday (9 days: 5, 6, 7, 8, 12, 13, 14, 15, 16 Apr), 09:00–15:00 · 63 slots" or "Tue 13 Apr, 09:00–15:00 · 7 slots"). Choosing "every day of this pattern" outlines the same hours on every affected day of the map with a dashed outline, and every day row says which pattern it follows ("Weekday pattern"). Clicking a day name selects all 24 hours of that day.
 - Preview before applying. Existing exceptions are never replaced silently; replacing one needs an explicit checkbox.
-- Values outside 0–100 are rejected and nothing changes. Undo reverts only the last change.
-- "Paste / import…" is a disabled placeholder; no import flow is designed.
+- Values outside 0–100 are rejected and nothing changes. The message names the value ("Value 3 of 4: 120% is above 100%. Nothing was changed.") and offers a one-tap fix ("Use 100% instead" / "Cap to 0–100: 20, 30, 100, 50"); text that is not a number is named too (`src/parts/usageValues.ts`).
+- Undo reverts only the last change, and the panel lists what it will revert and what stays ("Undo reverts only: single slot Mon 12 Apr, 12:00: 25% → 65%" / "Stays: range Tue 13 Apr 09:00–15:00"), so undoing the single-slot edit visibly keeps the rising segment. The history is not saved across reloads.
+- Replacing an existing exception needs an explicit confirmation ("Replace the existing exception: 25% → 65%. Apply stays off until you confirm.") and the preview names the layer each current value comes from.
+- **Paste / import…** opens a small box for values copied from a spreadsheet (commas, spaces, tabs or new lines, optional % signs). 24 values fill the whole day, fewer start at the first selected hour; invalid input (text, 120, too many values, passing midnight) is refused with a message and changes nothing. The pasted values land in the value field, so scope and preview still come before anything is applied. It is not an upload wizard or a column-mapping step (`src/parts/usagePaste.ts`).
+- **Compact layout.** The pattern cards are one short row each (name, dates in ranges such as "5–8, 12–16 Apr", a mini chart, what sits on top); the map card header carries the colour legend and the Filters button; each day is one table row of about 32px; the Edit panel is one row (scope radios, one value box, and on the right Paste…, Undo, Reset profile and Apply) with a single line under it for the current state or the preview ("09:00 60→20 · 10:00 60→30 …"), errors and the undo line; the day chart is shorter with its legend in the card header. The page is about 1240px high instead of about 1980px.
+- **Preview on the map.** When a change is ready to apply, the affected cells on the map show the new value (dashed outline, new shade), for one day or for every day of the pattern; cells that stay on top (exceptions and range edits under a pattern change, exceptions inside a range) keep their value. Hovering a cell reads "60% … → 30% (preview)".
+- **Filters** behind a "Filters" button in the map card header (it shows how many are active; when any is, a line under it says what is shown and offers Clear filters): day type (All, Weekday, Weekend, Holiday), hour range (from and to) and usage level (Any, 0%, 1–29%, 30–59%, 60–100%). Day type and hour range hide rows and columns; the usage level dims cells that do not match, and a line says how many hours match. Filters change only the view, never the data or the selection; "Clear filters" resets them (`src/parts/usageFilter.ts`).
+- **Layers are readable.** Hovering a cell, and the Edit panel for a single slot, say what holds the value and what is under it ("25% exception, over weekday pattern 40%"). For a range or a whole pattern the panel counts the layers in scope ("8 of 9 slots follow the pattern and will change; 1 stays on top (1 exception)"), and each pattern card says what sits on top of it ("On top: 1 exception"). A **Source** filter (All, Pattern, Range edits, Exceptions) dims everything else (`src/parts/usageLayers.ts`).
+- The hourly heat map supports **drag across hours** of one day (plus click and Shift+click) and shows the **exact value, source and pattern of the cell under the pointer** in a line above the map.
 
 ## Model
 
@@ -60,7 +78,7 @@ The two files are never added together. The existing 12 April 12:00 = 25% except
 
 ### Excel export and import
 
-**Export Excel** downloads `workspace-planning-data.xlsx` with the current state of both parts. **Import Excel** reads such a file and replaces the data; **Restore start** returns both parts to the brief's starting data (after a confirmation). Code: `src/data/workbook.ts` (exceljs, loaded only when used), tests in `src/data/workbook.test.ts`.
+**Export Excel** downloads `workspace-planning-data.xlsx` with the current state of both parts. **Import Excel** reads such a file and replaces the data. Code: `src/data/workbook.ts` (exceljs, loaded only when used), tests in `src/data/workbook.test.ts`.
 
 | Sheet | Columns | Used for |
 |---|---|---|
@@ -86,13 +104,13 @@ Tokens live in `src/index.css` under `@theme`, so Tailwind exposes them as utili
 | Brand | `brand` #ffcc00, `brand-shade` #ffd940, `brand-light` #ffe57f, `brand-tint` #fff2bf, `brand-vanilla` #fff9df |
 | Neutrals | `ink` #1d1d1d, `ink-soft` #2c2c2c, `ink-muted` #3c3c3c, `gray-600` #6d6d6c, `gray-400` #9d9d9d, `gray-300` #cecece, `gray-200` #e5e5e5, `gray-100` #f7f7f7, `line` #e7e7e5 |
 | Accents | `teal` #288184, `green` #00be86, `orange` #ee791a, `orange-strong` #c75a00, `royal` #0069b4 |
-| Type | Headings Inter 600 (line-height 1.2), body Lato 400. The app uses three sizes: **16px** for headings (page, card and service titles, pattern names), **14px** for everything you read or operate (labels, row names, field values, buttons, summaries, month names), **12px** for secondary text (hints, notes, badges, bar values, units). The larger site sizes (display 90, h1 52, h2 32, lead 24, body 18) stay in the token scale as reference only |
+| Type | Headings Inter 600 (line-height 1.2), body Lato 400. The app uses three sizes: **16px** for headings (page, card and service titles, pattern names), **14px** for everything you read or operate (labels, row names, panel field values, buttons, summaries, month names), **12px** also for the values inside the month grid's capacity and price boxes (less noise), **12px** for secondary text (hints, notes, badges, bar values, units). The larger site sizes (display 90, h1 52, h2 32, lead 24, body 18) stay in the token scale as reference only |
 | Shape | Radius: small 8px, medium 12px, card 20px, pill 50px; `btn` 8px; `field` 10px (inputs and note bars). Shadow: card `0 4px 30px rgba(0,0,0,.1)` |
 | Layout | Container 1170px (page) or 1280px (wide), page surface `gray-100`, white cards with 30px padding (20px on small screens), section spacing 20 / 40 / 60px |
 
 **Colour roles in the two screens**
 - Yellow tint with a dark border: a customised value or a selected hour. White: a default value. Grey: a pattern value. Dashed grey: a value kept while its month is off.
-- Teal: an "on" switch (and a range edit in Part 2).
+- Teal: a checked availability box, the price trend and usage bands, and a range edit in Part 2.
 - Teal: a range edit. `orange-strong`: an exception, and "Not set". Dashed outline: a preview or a missing value.
 - Yellow is only ever paired with black text. `orange-strong` (4.3:1 on white) is used instead of `orange` (2.8:1) for text, borders and chart marks.
 
@@ -105,10 +123,10 @@ Tokens live in `src/index.css` under `@theme`, so Tailwind exposes them as utili
 | `CheckIcon`, `InfoIcon` | Small inline SVG icons |
 | `Tag` | Legend entry with a colour swatch (optionally dashed) |
 | `Field` | Labelled input with hint and error; wires `aria-invalid` and `aria-describedby` |
-| `Card` | Panel with optional 16px title, action slot and soft shadow; 30px padding |
+| `Card` | Panel with optional 16px title, action slot and soft shadow; 30px padding, or `dense` (20px sides, 16px top and bottom) for the service cards so they fit one screen |
 | `Container`, `Section` | Page width and sections |
 | `Tabs` | Accessible tablist with arrow-key navigation |
-| `SiteHeader` | Sticky yellow bar with the page title (16px, black), an optional one-line subtitle (14px) and the tabs (black underline on the active tab) |
+| `SiteHeader` | Sticky yellow bar: the page title (16px, black) on the left, a small centred `P1 | P2` toggle (the `Tabs` component in `compact` mode; its full names "Part 1 · Services" and "Part 2 · Usage profile" stay as tooltip and accessible name) and, on the right, "Signed in as Burak" with Sign out. On a phone the toggle and the user move under the title |
 
 All variants are shown on one page: run `npm run dev` and open `/ui-preview.html`.
 
@@ -117,16 +135,55 @@ All variants are shown on one page: run `npm run dev` and open `/ui-preview.html
 One row per setting, one column per month, so every value sits at the intersection of "what" and "when".
 - Header: title, status badge, subtitle on the left; "n of 12 months open" and a Turn all on/off button on the right.
 - Grid: a 148px label column (bold title plus a grey hint such as "% of desks bookable") and twelve month columns at least 78px wide. Rows are separated by hairlines.
-- Availability: a 48 × 20px switch (teal when on, grey when off) with a 14px knob.
-- Capacity and price: 70 × 38px fields, 10px radius, value right-aligned next to its unit ("100 %" or "£ 10"). Default is white, custom is yellow, "Not set" is dashed orange, and a field in an off month is dashed grey but keeps its value.
+- Availability: a 20px checkbox with 6px rounded corners (2px grey border, teal fill and a white tick when checked; the `app-checkbox` class in `src/index.css`) beside the month name, in the same row. The Part 2 "replace exception" confirmation uses the same checkbox.
+- Capacity and price: 70px-wide fields with 2px top and bottom padding (28px high), 10px radius, value right-aligned next to its unit ("100 %" or "£ 10"). Default is white, custom is yellow, "Not set" is dashed orange, and a field in an off month is dashed grey but keeps its value.
 - Footer note bar: an info icon and one sentence explaining that turning a month off keeps its values, plus the "Kept while off" key.
 - The grid has a minimum width of about 1090px and scrolls horizontally inside the card on narrow screens.
 
-**Checked:** text and graphic colour pairs were measured against WCAG contrast thresholds, and both screens were checked at 1280, 900 and 390px with no horizontal page scroll. At 390px the month grid and the hourly views scroll inside their cards. Known gaps: the selected-tab underline, the light field borders (`gray-300`, 1.6:1) and the grey "off" switch (1.6:1, with a 1px `gray-400` ring) are low contrast on their own; the on/off state is also carried by the knob position, `aria-checked` and the month label colour. The exception bars rely on the printed value and `aria-label` as well as colour.
+**Checked:** text and graphic colour pairs were measured against WCAG contrast thresholds, and both screens were checked at 1280, 900 and 390px with no horizontal page scroll. At 390px the month grid and the hourly views scroll inside their cards. Known gaps: the selected-tab underline, the light field borders (`gray-300`, 1.6:1) are low contrast on their own; availability is a native checkbox (checked state carried by the tick, the checkbox state and the month label colour). The exception bars rely on the printed value and `aria-label` as well as colour.
+
+## Notes for the submission
+
+Short annotations, as the brief asks. The **visually resolved view is Part 1** (Services, with the Task 1 setup configured and Desk bookings open). Part 2 is a working editor built on the same template (two-line row labels, a header row, hairline rows, rounded value boxes, in-card edit panel); its supporting states are described below.
+
+### Decisions
+
+**Part 1 · Services**
+- *Complexity removed:* no rule hierarchy and no whole-service schedule. One grid, one row per setting and one column per month, so every value sits at the intersection of "what" and "when". Visitor access is a one-line unchanged row.
+- *Control kept:* availability, capacity and price change independently, per month, one month or many (drag, row label, Shift/Ctrl, typing in a selected field). A value that is not changed keeps following its default.
+- *Trade-off:* the grid needs about 1,090px and shows 36 values per service. It reads well for twelve months, but a longer horizon or sparse, repeating changes ("every summer") would be easier to express as rules.
+- *Alternative model considered (rules view).* Instead of a grid, a list of rules such as "Capacity 60% · Jun–Aug", each with its own scope, applied in order. It makes Task 2 very direct (delete one rule) and scales to long periods. It makes the question the manager asks most, "what is August's capacity and why?", hard, because they must resolve overlapping rules in their head, and it invites precedence mistakes. I chose the grid because the horizon is twelve months and the answer should be visible, then kept the best part of the rules idea: the written **Check** under each card is a rules view derived from the grid (runs of months with their value and source), so the two stay consistent. *Borrowed:* spreadsheet cells (type to overwrite, drag across cells to select). *Where it stops:* no formulas, fill handles or free-form ranges; scope is always months, and it is always stated before applying.
+
+**Part 2 · Usage profile**
+- *Complexity removed:* 336 hourly rows become three daily patterns, a range and a single slot, edited in one editor. The map reads like Part 1's grid (a row per day, a column per hour, every cell a value you can read). The scope is chosen in words before applying ("Only Tue 13 Apr, 09:00–15:00" or "Every weekday … · 63 slots") and is drawn on the map (dashed outlines on every affected day), and the result is previewed on the map and on the day's bars before anything changes.
+- *Control kept:* hourly precision, exceptions and precedence (holiday over weekday/weekend, then range edit, then single-slot exception). Every value says where it comes from ("25% exception, over weekday pattern 40%"); a change to a pattern says how many slots follow it and how many stay on top. An existing exception is never replaced without an explicit confirmation.
+- *Trade-off:* values are typed (one value, a list, or pasted from a spreadsheet) rather than drawn on a curve. That keeps changes exact and checkable, but shape changes are slower and less direct than dragging bars, and the map shows 336 numbers, which is dense. Filters (day type, hour range, usage level, source) are the answer to the density; they dim or hide only in the view and never touch the data or the selection.
+- *Worked example, checked in the running editor:* the rising segment on Tue 13 April (09:00–15:00 → 20, 30, 40, 50, 60, 70, 80) and then the single-slot edit on Mon 12 April 12:00 (25% → 65%) give exactly the brief's two result rows (13 April: 20–80; 12 April: 60, 60, 60, **65**, 40, 80, 80), and the first edit stays untouched by the second. `src/model/usage.test.ts` asserts the same values.
+- *Single-slot undo:* each change is its own history entry and the panel says what Undo will revert and what stays ("Undo reverts only: single slot Mon 12 Apr, 12:00: 25% → 65%" / "Stays: range Tue 13 Apr 09:00–15:00"), so undoing the single-slot edit visibly leaves the rising segment. *Invalid value:* typing 120 shows "120% is above 100%. Nothing was changed.", offers "Use 100% instead" and keeps Apply disabled, so it cannot be applied; a list names which value is wrong ("Value 3 of 4: …"). *Bringing in a dataset:* "Paste / import…" takes values copied from a spreadsheet into the same value field, so scope and preview still apply; the Excel import is an extra, not an upload wizard.
+- *Alternative considered (direct manipulation).* Editing by dragging bars of the day chart. It is quicker for shapes, but a dragged bar hides its scope (this day only, or every weekday?), makes exact values like 65 fiddly, and has no keyboard equivalent. I kept typing for precision and used the bars as the place to check the result.
+
+### Reusable reasoning: default plus customisation, with a scoped reset
+- *Use it when:* a setting has a supplied default that can be replaced for part of a range (months, days, groups), and people need to see both what applies and whether it is the default.
+- *Do not use it when:* there is no meaningful default (Event space price is "not set", which must stay visibly different from a value), when every value has to be entered, or when values are calculated.
+- *Must stay true:* a reset removes only the customisation of that one setting in the scope the person selected, returns it to the default, and touches nothing else (availability, other settings, other services). The control states what it will remove ("Reset to default (3 custom)"). *Why:* people only experiment if undoing is local and predictable. The card-level "Reset values" is the riskiest place to break this, so it is labelled with the count and followed by Undo.
+
+### Customer value and validation (Part 1)
+- *First successful use:* the manager sets Desk bookings to 60% in June–August and £12 in July–October without help, then reads the Check and confirms that only those months differ from the defaults.
+- *Observable sign:* they finish without needing Reset or Undo to recover, and they can say what a desk costs in August and whether that is a default or a customisation.
+- *Consequential assumption:* default/custom marking plus the written Check is enough to tell "what applies, when, and why" without opening every cell.
+- *Task to test it (proposed, not run):* give a manager a configured year with three deliberate customisations and ask (1) "What will a desk cost in August, and why?" and (2) "Put summer capacity back to normal without changing prices."
+- *Reconsider if:* people use the card-level "Reset values" when they meant one setting and lose custom prices, or believe turning a month off deletes its values. Either would mean removing the card-level reset or changing how "kept while off" is shown.
+
+### Checks and tools
+- *Checked:* the brief's rules, Task 1, Task 2 and the written Check against the model with automated tests (`src/parts/tasks.test.ts`); that the two CSV files are not applied additively (the start profile already contains the 12 April exception, so it is derived, not added: `src/model/usageDb.test.ts`); colour contrast by calculation; no horizontal overflow at 1400px and 390px.
+- *Checked (Part 2):* both worked-example edits and the 120% rejection in a real browser session; the layer, filter, paste and value-check helpers with unit tests; no horizontal overflow at 1400px and 390px (the map scrolls inside its card).
+- *Corrected:* low-contrast dimmed cells and bars (about 2.0–2.8:1) were replaced with solid greys and a stronger orange; the page first opened with Task 1 already solved and now opens on the brief's starting configuration; "Not set" is never shown or counted as £0.
+- *Beyond the brief:* the Excel import/export, price summary and trend, and percentage price increase were not requested ("file-import flow" and "financial calculation" are out of scope). They are extras and can be ignored.
+- *AI:* Claude Code built and iterated the prototype and drafted these notes; it helped most with fast iteration on layout and with writing tests from the brief's rules. I verified results by running the tests and reading them against the brief, comparing screenshots with the intended design, and measuring contrast, not by trusting generated code.
 
 ## Status
 
-Not yet done: written annotations required by the brief (decisions and trade-offs, alternative model, reusable pattern, validation plan, checks) and the choice of which part is the single fully resolved view.
+The prototype and the written notes are complete against the brief. Open points: Part 2's day chart is a read-only check (values are typed, not dragged); the usage-level filter dims instead of hiding, so a day with no match stays visible; known accessibility gaps are listed in "Checked" under the design system.
 
 ---
 

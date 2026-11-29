@@ -11,7 +11,7 @@ export type SectionProps = {
 }
 
 const SPACE_CLASS = {
-  sm: 'py-5',
+  sm: 'py-4',
   md: 'py-8',
   lg: 'py-[60px]',
 } as const

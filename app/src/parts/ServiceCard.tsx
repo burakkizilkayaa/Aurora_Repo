@@ -20,6 +20,8 @@ const rowHint = (row: Row, id: ServiceId) => {
 /** 148px label column, then 12 month columns that are never narrower than the 70px field. */
 const GRID = 'grid grid-cols-[148px_repeat(12,minmax(78px,1fr))] items-center'
 
+export const serviceCardId = (id: ServiceId) => `service-${id}`
+
 export type ServiceCardProps = {
   id: ServiceId
   service: ServiceConfig
@@ -78,6 +80,10 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
   const openCount = service.available.filter(Boolean).length
   const missing = missingPriceMonths(service)
   const summary = priceSummary(service)
+  const trendPoints: TrendPoint[] = MONTHS.map((_, m) => {
+    const r = resolveSetting(service, 'price', m)
+    return service.available[m] && r.value !== null ? { value: r.value, custom: r.source === 'custom' } : null
+  })
   const customCount = (['capacity', 'price'] as Setting[]).reduce(
     (sum, setting) => sum + MONTHS.filter((_, m) => resolveSetting(service, setting, m).source === 'custom').length, 0)
 
@@ -100,7 +106,7 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
   }
 
   return (
-    <Card>
+    <Card id={serviceCardId(id)} dense className="scroll-mt-16">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <h3 className="min-w-0 text-small">
           <button
@@ -135,6 +141,7 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
               Reset values ({customCount} custom)
             </button>
           )}
+          {!open && <MiniPriceBars points={trendPoints} />}
           <span aria-live="polite" className="text-ui text-gray-600">
             <b className="font-heading font-semibold text-ink">{openCount} of 12</b> months open
           </span>
@@ -152,20 +159,17 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
         className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="pt-6">
+          <div className="pt-3">
       {notice}
 
       <div className="overflow-x-auto pb-2">
         <div className={`min-w-[1090px] ${drag ? 'select-none [&_input]:cursor-crosshair' : ''}`}>
-          <div className={`${GRID} gap-y-2 border-b border-line pb-[15px] pt-1`}>
-            <span aria-hidden />
-            {MONTHS.map((month, m) => (
-              <span key={month} className={`text-center font-heading text-caption font-semibold ${service.available[m] ? 'text-ink' : 'text-gray-600'}`}>{month}</span>
-            ))}
+          <div className={`${GRID} border-b border-line pb-2.5`}>
             <RowLabel row="available" id={id} />
             {MONTHS.map((month, m) => (
-              <Switch
+              <MonthCheckbox
                 key={month}
+                month={month}
                 on={service.available[m]}
                 label={`${service.label} available in ${month}`}
                 onToggle={(shift) => toggle(m, shift)}
@@ -174,7 +178,7 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
           </div>
 
           {(['capacity', 'price'] as Setting[]).map((setting, i) => (
-            <div key={setting} className={`${GRID} py-3.5 ${i === 0 ? 'border-b border-line' : ''}`}>
+            <div key={setting} className={`${GRID} py-2 ${i === 0 ? 'border-b border-line' : ''}`}>
               <RowLabel row={setting} id={id} onSelectAll={() => { setError(null); onSelectRange(id, setting, range(0, 11)) }} />
               {MONTHS.map((month, m) => {
                 const r = resolveSetting(service, setting, m)
@@ -198,14 +202,9 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
             </div>
           ))}
 
-          <div className={`${GRID} border-t border-line pt-3`}>
+          <div className={`${GRID} border-t border-line pt-1.5`}>
             <RowLabel row="trend" id={id} />
-            <PriceTrend
-              points={MONTHS.map((_, m) => {
-                const r = resolveSetting(service, 'price', m)
-                return service.available[m] && r.value !== null ? { value: r.value, custom: r.source === 'custom' } : null
-              })}
-            />
+            <PriceTrend points={trendPoints} />
           </div>
         </div>
       </div>
@@ -216,7 +215,7 @@ export const ServiceCard = ({ id, service, selected, onPick, onSelectRange, open
 
       <WrittenCheck service={service} />
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-field bg-gray-100 px-4 py-3 text-note text-gray-600">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-field bg-gray-100 px-4 py-2 text-note text-gray-600">
         <span className="flex items-center gap-2">
           <InfoIcon className="size-4 shrink-0" />
           Turning a month off keeps its capacity and price. They come back when you turn it on again.
@@ -244,18 +243,18 @@ const runText = (setting: Setting, run: SettingRun) => {
 const WrittenCheck = ({ service }: { service: ServiceConfig }) => {
   const open = openMonths(service)
   return (
-    <div role="group" aria-label={`${service.label}: written check`} className="mt-4 rounded-field border border-line px-4 py-3 text-ui">
-      <p className="font-heading font-semibold">Check</p>
+    <div role="group" aria-label={`${service.label}: written check`} className="mt-2 flex flex-col gap-x-[26px] gap-y-1 rounded-field border border-line px-4 py-2 text-ui sm:flex-row">
+      <p className="shrink-0 font-heading font-semibold sm:w-[122px]">Check</p>
       {open.length === 0 ? (
-        <p className="mt-1 text-gray-600">Off all year. Capacity and price are kept for when it is turned on.</p>
+        <p className="text-gray-600">Off all year. Capacity and price are kept for when it is turned on.</p>
       ) : (
-        <dl className="mt-1 grid grid-cols-[88px_1fr] gap-x-4 gap-y-1">
+        <dl className="grid min-w-0 flex-1 grid-cols-[72px_1fr] gap-x-4 gap-y-0.5">
           <dt className="text-gray-600">Open</dt>
           <dd>{monthList(open)}</dd>
           {(['capacity', 'price'] as Setting[]).map((setting) => (
             <div key={setting} className="contents">
               <dt className="text-gray-600">{setting === 'capacity' ? 'Capacity' : 'Price'}</dt>
-              <dd className="flex flex-wrap gap-x-4 gap-y-1">
+              <dd className="flex flex-wrap gap-x-4">
                 {settingRuns(service, setting).map((run) => {
                   const text = runText(setting, run)
                   return (
@@ -278,9 +277,30 @@ const WrittenCheck = ({ service }: { service: ServiceConfig }) => {
 
 type TrendPoint = { value: number; custom: boolean } | null
 
-const TREND_HEIGHT = 64
-const TREND_TOP = 22
-const TREND_BOTTOM = 46
+const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+
+/** A year at a glance for a collapsed card: one bar per month, as tall as its price. Yellow = custom price, teal = default price, dashed = closed or not priced. */
+const MiniPriceBars = ({ points }: { points: TrendPoint[] }) => {
+  const max = Math.max(0, ...points.map((p) => p?.value ?? 0))
+  return (
+    <div aria-hidden title="Price by month: yellow = custom, teal = default, dashed = closed or not priced" className="flex items-end gap-[3px]">
+      {points.map((point, m) => (
+        <div key={m} className="flex w-[14px] flex-col items-center gap-0.5">
+          <div className="flex h-[26px] w-full items-end">
+            {point && max > 0
+              ? <span className={`block w-full rounded-t-[2px] ${point.custom ? 'border border-b-0 border-ink bg-brand' : 'bg-teal'}`} style={{ height: `${Math.max(4, Math.round((point.value / max) * 26))}px` }} />
+              : <span className="mb-px block w-full border-t-2 border-dashed border-gray-300" />}
+          </div>
+          <span className="text-[11px] leading-none text-gray-600">{MONTH_INITIALS[m]}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const TREND_HEIGHT = 48
+const TREND_TOP = 18
+const TREND_BOTTOM = 36
 
 /** Step line of the price across the year. Breaks where a month is off or unpriced; the value is labelled where it changes. */
 const PriceTrend = ({ points }: { points: TrendPoint[] }) => {
@@ -351,24 +371,21 @@ const RowLabel = ({ row, id, onSelectAll }: RowLabelProps) => {
   )
 }
 
-type SwitchProps = { on: boolean; label: string; onToggle: (shift: boolean) => void }
+type MonthCheckboxProps = { month: string; on: boolean; label: string; onToggle: (shift: boolean) => void }
 
-const Switch = ({ on, label, onToggle }: SwitchProps) => (
-  <div className="flex justify-center">
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
+/** The month name and its availability checkbox in one place: checked means the service is open that month. Shift-click extends a range. */
+const MonthCheckbox = ({ month, on, label, onToggle }: MonthCheckboxProps) => (
+  <label className="flex cursor-pointer items-center justify-center gap-2 py-1">
+    <input
+      type="checkbox"
+      checked={on}
       aria-label={label}
+      onChange={() => undefined}
       onClick={(e) => onToggle(e.shiftKey)}
-      className={`relative h-[20px] w-[48px] cursor-pointer rounded-pill border-0 transition-colors duration-150 ${on ? 'bg-teal' : 'bg-gray-300 ring-1 ring-inset ring-gray-400'}`}
-    >
-      <span
-        aria-hidden
-        className={`absolute top-[3px] size-[14px] rounded-pill bg-white shadow-sm transition-[left] duration-150 ${on ? 'left-[31px]' : 'left-[3px]'}`}
-      />
-    </button>
-  </div>
+      className="app-checkbox"
+    />
+    <span aria-hidden className={`font-heading text-caption font-semibold ${on ? 'text-ink' : 'text-gray-600'}`}>{month}</span>
+  </label>
 )
 
 type CellInputProps = {
@@ -404,7 +421,7 @@ const CellInput = ({ setting, value, custom, off, selected, invalid, label, onSe
     <div
       onMouseDown={(e) => { if (e.button === 0 && !e.shiftKey && !e.metaKey && !e.ctrlKey) onDragStart() }}
       onMouseEnter={onDragEnter}
-      className={`flex h-[38px] w-[70px] items-center justify-self-center rounded-field border px-2.5 text-ui focus-within:border-ink focus-within:ring-1 focus-within:ring-ink ${wrapperStyle(custom, off, notSet, invalid)} ${selected ? 'not-focus-within:ring-2 not-focus-within:ring-ink not-focus-within:ring-offset-2' : ''}`}
+      className={`flex w-[70px] items-center justify-self-center rounded-field border px-2.5 py-0.5 text-note focus-within:border-ink focus-within:ring-1 focus-within:ring-ink ${wrapperStyle(custom, off, notSet, invalid)} ${selected ? 'not-focus-within:ring-2 not-focus-within:ring-ink not-focus-within:ring-offset-2' : ''}`}
     >
       {setting === 'price' && !notSet && <span aria-hidden className="mr-auto text-gray-600">£</span>}
       <input
@@ -430,7 +447,7 @@ const CellInput = ({ setting, value, custom, off, selected, invalid, label, onSe
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur() }
         }}
-        className={`min-w-0 flex-1 bg-transparent tabular-nums outline-none focus-visible:outline-none ${notSet ? 'text-center' : 'text-right'} ${off ? 'placeholder:text-gray-600' : 'placeholder:text-[#a84a00]'}`}
+        className={`h-[22px] min-w-0 flex-1 bg-transparent text-note leading-[22px] tabular-nums outline-none focus-visible:outline-none ${notSet ? 'text-center' : 'text-right'} ${off ? 'placeholder:text-gray-600' : 'placeholder:text-[#a84a00]'}`}
       />
       {setting === 'capacity' && !notSet && <span aria-hidden className="ml-1 text-gray-600">%</span>}
     </div>

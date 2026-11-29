@@ -24,6 +24,8 @@
 
   /* Accents */
   --color-teal: #288184;
+  --color-heat-low: #e1f0f0;
+  --color-heat-mid: #9ccdcf;
   --color-green: #00be86;
   --color-orange: #ee791a;
   /* Darker orange for text, borders and chart marks: 4.3:1 on white, 4.0:1 on grey-100. */
@@ -76,4 +78,32 @@ h1, h2, h3, h4 {
 button, input { font-family: inherit; }
 @layer base {
   button:focus-visible, input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+}
+
+/* Rounded-corner checkbox: 20px box, 6px radius, teal fill and a white tick when checked. */
+@layer components {
+  .app-checkbox {
+    appearance: none;
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    cursor: pointer;
+    border: 2px solid var(--color-gray-600);
+    border-radius: 6px;
+    background-color: #fff;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 14px 14px;
+    transition: background-color 120ms, border-color 120ms;
+  }
+  .app-checkbox:hover { border-color: var(--color-ink); }
+  .app-checkbox:checked {
+    border-color: var(--color-teal);
+    background-color: var(--color-teal);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-checkbox { transition: none; }
+  }
 }

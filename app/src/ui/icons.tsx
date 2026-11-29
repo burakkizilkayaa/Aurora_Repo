@@ -21,3 +21,19 @@ export const ChevronIcon = ({ className = 'size-4' }: IconProps) => (
     <path d="M3.5 6l4.5 4.5L12.5 6" />
   </svg>
 )
+
+export const DownloadIcon = ({ className = 'size-4' }: IconProps) => (
+  <svg {...BASE} className={className}>
+    <path d="M8 2.5v8" />
+    <path d="M4.5 7.5L8 11l3.5-3.5" />
+    <path d="M2.5 13.5h11" />
+  </svg>
+)
+
+export const UploadIcon = ({ className = 'size-4' }: IconProps) => (
+  <svg {...BASE} className={className}>
+    <path d="M8 11V3" />
+    <path d="M4.5 6L8 2.5 11.5 6" />
+    <path d="M2.5 13.5h11" />
+  </svg>
+)

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { initialServices } from './model/services'
+import { clearSession, readSession, saveSession } from './parts/auth'
+import { LoginScreen } from './parts/LoginScreen'
 import { effectiveSeries } from './model/usage'
-import { DataMenu } from './parts/DataMenu'
+import { ExcelActions } from './parts/ExcelActions'
 import { ServiceConfig } from './parts/ServiceConfig'
 import { UsageEditor } from './parts/UsageEditor'
-import { suppliedServices } from './parts/serviceUtils'
 import { useServicesState } from './parts/useServicesState'
 import { useUsageStore } from './parts/useUsageStore'
 import { Container, Section, SiteHeader, Tabs, panelId, tabId, type TabItem } from './ui'
@@ -15,25 +15,27 @@ const PARTS = [
   {
     id: 'services',
     label: 'Part 1 · Services',
+    short: 'P1',
     title: 'Service configuration, January–December 2027',
     intro: '',
   },
   {
     id: 'usage',
     label: 'Part 2 · Usage profile',
+    short: 'P2',
     title: 'Expected-usage profile, 5–18 April 2027 (UTC)',
-    intro: 'Hourly values from three daily patterns. Choose the scope of a change, preview it, then apply.',
+    intro: '',
   },
 ] as const
 
-const TAB_ITEMS: TabItem[] = PARTS.map(({ id, label }) => ({ id, label }))
+const TAB_ITEMS: TabItem[] = PARTS.map(({ id, label, short }) => ({ id, label, short }))
 
 type Notice = { kind: 'ok' | 'error'; lines: string[] }
 
 const MAX_LINES = 8
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-export const App = () => {
+const Workspace = ({ user, onSignOut }: { user: string; onSignOut: () => void }) => {
   const [activeId, setActiveId] = useState<string>(PARTS[0].id)
   const [services, setServices] = useServicesState()
   const usageStore = useUsageStore()
@@ -77,30 +79,17 @@ export const App = () => {
     setNotice({ kind: 'ok', lines: [`Imported ${result.sheets.join(', ')} from ${file.name}.`] })
   }
 
-  const loadExample = () => {
-    if (!window.confirm('Load the Task 1 example into Part 1? Your current Part 1 changes are replaced.')) return
-    setServices(suppliedServices())
-    setDataVersion((v) => v + 1)
-    setNotice({ kind: 'ok', lines: ['Loaded the Task 1 example into Part 1 (Desk bookings Mar–Oct, Event space Apr–Sep).'] })
-  }
-
-  const restoreSupplied = async () => {
-    if (!window.confirm('Restore the starting data from the brief? Your changes in both parts, including imported data, are replaced.')) return
-    setServices(initialServices())
-    await usageStore.restoreSupplied()
-    setDataVersion((v) => v + 1)
-    setNotice({ kind: 'ok', lines: ['Restored the starting data from the brief in both parts.'] })
-  }
-
   return (
     <>
       <SiteHeader
         title={part.title}
         subtitle={part.intro}
+        center={<Tabs compact items={TAB_ITEMS} value={activeId} onChange={setActiveId} idPrefix={ID_PREFIX} label="Exercise parts" />}
         nav={
-          <div className="flex flex-wrap items-end gap-x-6">
-            <DataMenu onExport={exportExcel} onImport={importExcel} onRestore={restoreSupplied} onLoadExample={loadExample} />
-            <Tabs items={TAB_ITEMS} value={activeId} onChange={setActiveId} idPrefix={ID_PREFIX} label="Exercise parts" />
+          <div className="flex items-center gap-3 text-note">
+            <ExcelActions onExport={exportExcel} onImport={importExcel} />
+            <span><span className="hidden sm:inline">Signed in as </span><b className="font-heading font-semibold">{user}</b></span>
+            <button type="button" onClick={onSignOut} className="cursor-pointer border-0 bg-transparent p-0 text-note font-semibold text-ink underline underline-offset-2">Sign out</button>
           </div>
         }
       />
@@ -129,4 +118,12 @@ export const App = () => {
       </main>
     </>
   )
+}
+
+/** Sign-in gate: the workspace (and the browser storage it opens) is only created after a successful sign-in. */
+export const App = () => {
+  const [user, setUser] = useState<string | null>(readSession)
+
+  if (!user) return <LoginScreen onSignIn={(name) => { saveSession(name); setUser(name) }} />
+  return <Workspace user={user} onSignOut={() => { clearSession(); setUser(null) }} />
 }

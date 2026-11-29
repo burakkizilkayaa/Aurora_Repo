@@ -21,7 +21,7 @@ export const Field = ({ label, hint, error, className = '', ...rest }: FieldProp
         id={id}
         aria-invalid={!!error}
         aria-describedby={describedBy}
-        className={`h-[40px] w-full rounded-field border bg-white px-3 text-ui text-ink placeholder:text-gray-600 ${error ? 'border-orange border-2' : 'border-gray-600'} ${className}`}
+        className={`w-full rounded-field border bg-white px-3 py-0.5 leading-[22px] text-ui text-ink placeholder:text-gray-600 ${error ? 'border-orange border-2' : 'border-gray-600'} ${className}`}
         {...rest}
       />
       {hint && !error && <p id={hintId} className="text-note text-gray-600">{hint}</p>}

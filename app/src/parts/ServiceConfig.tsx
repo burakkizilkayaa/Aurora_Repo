@@ -3,8 +3,8 @@ import {
   resetOverride, resolveSetting, setAvailability, setOverride, validateSetting,
   type ServiceId, type ServicesState, type Setting,
 } from '../model/services'
-import { Badge, Button, Field, Tag } from '../ui'
-import { ServiceCard } from './ServiceCard'
+import { Badge, Button, Tag } from '../ui'
+import { ServiceCard, serviceCardId } from './ServiceCard'
 import { formatPrice, monthList, raisePrices, range, type Selection } from './serviceUtils'
 
 const LANE_LABEL: Record<Setting, string> = { capacity: 'Capacity', price: 'Price' }
@@ -67,6 +67,31 @@ export const ServiceConfig = ({ state, setState }: ServiceConfigProps) => {
     setOpenId(id)
     setSelected(null)
     setValue('')
+    // Bring the first card (collapsed or not) to the top so the cards above the opened one stay in view.
+    const first = Object.keys(state)[0] as ServiceId | undefined
+    if (first) {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      requestAnimationFrame(() => document.getElementById(serviceCardId(first))?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }))
+    }
+  }
+
+  /** Task 2: removes the customisation of one setting for the selected months and says what stayed as it was. */
+  const resetSelection = () => {
+    if (!selected || customInSelection.length === 0) return
+    const { id, lane } = selected
+    const service = state[id]
+    const defaultValue = service.defaults[lane]
+    const shownDefault = lane === 'capacity' ? `${defaultValue}%` : formatPrice(defaultValue ?? 0)
+    const otherSetting = lane === 'capacity' ? 'price' : 'capacity'
+    const otherServices = (Object.keys(state) as ServiceId[]).filter((other) => other !== id).map((other) => state[other].label)
+    const after = resetOverride(state, id, lane, selected.months)
+    setUndo({
+      id,
+      before: state,
+      after,
+      message: `${service.label} ${lane}: ${customInSelection.length} custom ${customInSelection.length === 1 ? 'value' : 'values'} removed. ${monthList(customInSelection)} back to the ${shownDefault} default. Availability, ${otherSetting}${otherServices.length > 0 ? ` and ${otherServices.join(', ')}` : ''} are unchanged.`,
+    })
+    setState(after)
   }
 
   const resetValues = (id: ServiceId) => {
@@ -106,73 +131,67 @@ export const ServiceConfig = ({ state, setState }: ServiceConfigProps) => {
     ? selected.months.filter((m) => resolveSetting(state[selected.id], selected.lane, m).source === 'custom')
     : []
 
+  const fieldError = raising ? raiseError : error
   const editor = selected && (
     <div
       role="region"
       aria-label="Edit selected months"
       aria-live="polite"
-      className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-3 rounded-field border border-gray-300 bg-gray-100 p-4"
+      className="mt-3 space-y-2 rounded-field border border-gray-300 bg-gray-100 p-3"
     >
-      <p className="min-w-[200px] text-ui">
-        <b>{state[selected.id].label}</b> · {LANE_LABEL[selected.lane]}
-        <br />
-        <span className="text-gray-600">Applies to: {monthList(selected.months)}</span>
-      </p>
-      {selected.lane === 'price' && (
-        <div role="group" aria-label="Price change mode" className="flex gap-1 rounded-field border border-gray-300 bg-white p-1">
-          {([false, true] as const).map((isRaise) => (
-            <button
-              key={String(isRaise)}
-              type="button"
-              aria-pressed={raise === isRaise}
-              onClick={() => { setRaise(isRaise); setValue('') }}
-              className={`h-[30px] cursor-pointer rounded-[7px] border-0 px-3 text-ui font-semibold ${raise === isRaise ? 'bg-brand text-black' : 'bg-transparent text-ink hover:bg-gray-100'}`}
-            >
-              {isRaise ? 'Increase by %' : 'Set value'}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="w-[200px]">
-        <Field
-          label={selected.lane === 'capacity' ? 'Capacity (%)' : raising ? 'Increase prices by (%)' : 'Price per booking (£)'}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-ui">
+          <b>{state[selected.id].label}</b> · {LANE_LABEL[selected.lane]} · <span className="text-gray-600">{monthList(selected.months)}</span>
+        </p>
+        {selected.lane === 'price' && (
+          <div role="group" aria-label="Price change mode" className="flex gap-0.5 rounded-field border border-gray-300 bg-white p-0.5">
+            {([false, true] as const).map((isRaise) => (
+              <button
+                key={String(isRaise)}
+                type="button"
+                aria-pressed={raise === isRaise}
+                onClick={() => { setRaise(isRaise); setValue('') }}
+                className={`h-[28px] cursor-pointer rounded-[8px] border-0 px-3 text-ui font-semibold ${raise === isRaise ? 'bg-brand text-black' : 'bg-transparent text-ink hover:bg-gray-100'}`}
+              >
+                {isRaise ? 'Increase by %' : 'Set value'}
+              </button>
+            ))}
+          </div>
+        )}
+        <input
+          aria-label={selected.lane === 'capacity' ? 'Capacity (%)' : raising ? 'Increase prices by (%)' : 'Price per booking (£)'}
+          aria-invalid={!!fieldError}
           inputMode="decimal"
           value={value}
-          error={raising ? raiseError : error}
+          placeholder={selected.lane === 'capacity' ? 'Capacity (%)' : raising ? 'Increase by (%)' : 'Price (£)'}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && (raising ? applyRaise() : apply())}
+          className={`w-[170px] rounded-field border bg-white px-3 py-0.5 text-ui leading-[22px] placeholder:text-gray-600 ${fieldError ? 'border-2 border-orange-strong' : 'border-gray-600'}`}
         />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" disabled={customInSelection.length === 0} onClick={resetSelection}>
+            Reset to default ({customInSelection.length} custom)
+          </Button>
+          {raising
+            ? <Button variant="yellow" size="sm" disabled={!plan || plan.changes.length === 0 || percent === 0} onClick={applyRaise}>Apply</Button>
+            : <Button variant="yellow" size="sm" disabled={value === '' || !!error} onClick={apply}>Apply</Button>}
+          <Button variant="white" size="sm" onClick={() => { setSelected(null); setValue('') }}>Done</Button>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {raising
-          ? <Button variant="yellow" size="sm" disabled={!plan || plan.changes.length === 0 || percent === 0} onClick={applyRaise}>Apply to selected months</Button>
-          : <Button variant="yellow" size="sm" disabled={value === '' || !!error} onClick={apply}>Set for selected months</Button>}
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={customInSelection.length === 0}
-          onClick={() => setState(resetOverride(state, selected.id, selected.lane, selected.months))}
-        >
-          Reset to default ({customInSelection.length} custom)
-        </Button>
-        <Button variant="white" size="sm" onClick={() => { setSelected(null); setValue('') }}>Done</Button>
-      </div>
+      {fieldError && <p role="alert" className="text-note font-semibold text-[#a84a00]">{fieldError}</p>}
       {plan && (
-        <p className="basis-full text-ui text-ink">
+        <p className="text-note text-ink">
           {sample
             ? <>Preview: {monthList([sample.month])} {formatPrice(sample.from)} → <b>{formatPrice(sample.to)}</b>. {plan.changes.length} {plan.changes.length === 1 ? 'month changes' : 'months change'}, including months that are off.</>
             : 'No selected month has a price yet.'}
           {plan.skipped.length > 0 && <> Not set, skipped: {monthList(plan.skipped)}.</>}
         </p>
       )}
-      <p className="basis-full text-note text-gray-600">
-        Reset removes only this setting for these months. Availability, other settings and other services are untouched.
-      </p>
     </div>
   )
 
   return (
-    <section aria-label="Service configuration 2027" className="space-y-5">
+    <section aria-label="Service configuration 2027" className="space-y-4">
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="flex flex-wrap items-center gap-2" aria-label="Legend">
@@ -181,9 +200,11 @@ export const ServiceConfig = ({ state, setState }: ServiceConfigProps) => {
           <Tag label="Not set" swatch="#c75a00" dashed />
           <Tag label="Kept while off" swatch="#9d9d9d" dashed />
         </div>
-        <p className="ml-auto text-right text-note text-gray-600">
-          Drag across Capacity or Price fields, or click their label for all 12 months, to set several months at once.
-        </p>
+        <div className="ml-auto flex items-center gap-4">
+          <p className="text-right text-note text-gray-600">
+            Drag across Capacity or Price fields, or click their label for all 12 months, to set several months at once.
+          </p>
+        </div>
       </div>
 
       {(Object.keys(state) as ServiceId[]).map((id) => (
@@ -217,7 +238,7 @@ export const ServiceConfig = ({ state, setState }: ServiceConfigProps) => {
         />
       ))}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border border-line bg-white px-5 py-3 md:px-[30px]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border border-line bg-white px-5 py-2.5 md:px-5">
         <h3 className="text-small font-semibold">Visitor access</h3>
         <Badge tone="neutral">On all year · required</Badge>
         <span className="text-ui text-gray-600">Unchanged. Nothing to configure.</span>
